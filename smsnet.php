@@ -289,8 +289,8 @@ function smsnet_output($vars)
     ?>
     <style>
         /* --- Fix das abas: garante esconder panes não ativos em qualquer tema --- */
-        .tab-content > .tab-pane { display: none; }
-        .tab-content > .active { display: block; }
+        .smsnet-wrapper .tab-content > .tab-pane { display: none; }
+        .smsnet-wrapper .tab-content > .tab-pane.active { display: block; }
 
         .smsnet-wrapper {
             max-width: 1180px;
@@ -442,6 +442,12 @@ function smsnet_output($vars)
             border: 1px solid #d8e1ef;
             padding: 11px 14px;
             box-shadow: none;
+            background-color: #ffffff;
+            color: #1b365d;
+        }
+
+        .smsnet-panel .form-control option {
+            color: #1b365d;
         }
 
         .smsnet-panel .form-control:focus {
@@ -707,94 +713,10 @@ function smsnet_output($vars)
                                 </div>
                             </div>
                         </form>
-                        <div class="modal fade smsnet-modal" id="cronSetupModal" tabindex="-1" role="dialog" aria-labelledby="cronSetupModalLabel" aria-hidden="true">
-                            <div class="modal-dialog modal-lg" role="document">
-                                <div class="modal-content">
-                                    <div class="modal-header">
-                                        <h5 class="modal-title" id="cronSetupModalLabel">Configurar Tarefa Cron para Lembretes</h5>
-                                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                                            <span aria-hidden="true">&times;</span>
-                                        </button>
-                                    </div>
-                                    <div class="modal-body">
-                                <p>Para enviar lembretes agendados automaticamente, você precisa configurar uma tarefa cron no seu servidor. Siga as instruções abaixo com base no seu ambiente de hospedagem:</p>
-                                <h6><strong>1. Servidores Linux/cPanel</strong></h6>
-                                <p>1. Acesse o painel de controle do cPanel e vá para <strong>"Cron Jobs"</strong>.</p>
-                                <p>2. Adicione uma nova tarefa cron com a seguinte configuração:</p>
-                                <ul>
-                                    <li><strong>Intervalo</strong>: Diariamente às 00:00 (ou escolha outro horário).</li>
-                                    <li><strong>Comando</strong>: <code>php -q /caminho/para/whmcs/modules/addons/smsnet/cron.php</code></li>
-                                </ul>
-                                <p>Exemplo de comando (substitua pelo caminho real do seu WHMCS):</p>
-                                <pre><code>0 0 * * * php -q /home/usuario/public_html/whmcs/modules/addons/smsnet/cron.php</code></pre>
-                                <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('0 0 * * * php -q /home/usuario/public_html/whmcs/modules/addons/smsnet/cron.php')">Copiar Comando</button>
-                                <h6><strong>2. Servidores Windows</strong></h6>
-                                <p>1. Abra o <strong>Agendador de Tarefas</strong> no Windows.</p>
-                                <p>2. Crie uma nova tarefa com as seguintes configurações:</p>
-                                <ul>
-                                    <li><strong>Acionador</strong>: Diariamente às 00:00.</li>
-                                    <li><strong>Ação</strong>: Iniciar um programa.</li>
-                                    <li><strong>Programa</strong>: <code>C:\caminho\para\php.exe</code></li>
-                                    <li><strong>Argumentos</strong>: <code>-q C:\caminho\para\whmcs\modules\addons\smsnet\cron.php</code></li>
-                                </ul>
-                                <p>Exemplo de argumentos (substitua pelos caminhos reais):</p>
-                                <pre><code>-q C:\inetpub\wwwroot\whmcs\modules\addons\smsnet\cron.php</code></pre>
-                                <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('-q C:\\inetpub\\wwwroot\\whmcs\\modules\\addons\\smsnet\\cron.php')">Copiar Argumentos</button>
-                                <h6><strong>3. Testando o Cron</strong></h6>
-                                <p>Para testar, execute o comando manualmente no terminal (Linux) ou prompt de comando (Windows):</p>
-                                <pre><code>php -q /caminho/para/whmcs/modules/addons/smsnet/cron.php</code></pre>
-                                <p>Verifique a aba "Logs" no módulo SMSNET para confirmar que o cron foi executado.</p>
-                                <h6><strong>Notas</strong></h6>
-                                <ul>
-                                    <li>Substitua <code>/caminho/para/whmcs</code> pelo caminho real do seu WHMCS no servidor.</li>
-                                    <li>Certifique-se de que o PHP está acessível via linha de comando. No Linux, use <code>which php</code> para encontrar o caminho. No Windows, verifique o caminho do <code>php.exe</code>.</li>
-                                    <li>Se você usa um painel como Plesk, procure pela seção de tarefas agendadas e configure de forma semelhante.</li>
-                                </ul>
-                            </div>
-                        </div>
-                        <div class="modal fade smsnet-modal" id="runCronModal" tabindex="-1" role="dialog" aria-labelledby="runCronModalLabel" aria-hidden="true">
-                            <div class="modal-dialog" role="document">
-                                <div class="modal-content">
-                                    <div class="modal-header">
-                                        <h5 class="modal-title" id="runCronModalLabel">Executar Cron Manualmente</h5>
-                                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                                            <span aria-hidden="true">&times;</span>
-                                        </button>
-                                    </div>
-                                    <div class="modal-body">
-                                        <p>Você está prestes a executar o cron manualmente para processar todos os lembretes agendados para hoje. Isso enviará mensagens para faturas em aberto conforme configurado.</p>
-                                        <p><strong>Atenção:</strong> Certifique-se de que o módulo está ativo e as configurações de envio estão corretas antes de prosseguir.</p>
-                                    </div>
-                                    <div class="modal-footer">
-                                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-                                        <a href="addonmodules.php?module=smsnet&action=run_cron" class="btn btn-warning">Executar Agora</a>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal fade smsnet-modal" id="runCronModal" tabindex="-1" role="dialog" aria-labelledby="runCronModalLabel" aria-hidden="true">
-                    <div class="modal-dialog" role="document">
-                        <div class="modal-content">
-                            <div class="modal-header">
-                                <h5 class="modal-title" id="runCronModalLabel">Executar Cron Manualmente</h5>
-                                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                                    <span aria-hidden="true">&times;</span>
-                                </button>
-                            </div>
-                            <div class="modal-body">
-                                <p>Você está prestes a executar o cron manualmente para processar todos os lembretes agendados para hoje. Isso enviará mensagens para faturas em aberto conforme configurado.</p>
-                                <p><strong>Atenção:</strong> Certifique-se de que o módulo está ativo e as configurações de envio estão corretas antes de prosseguir.</p>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-                                <a href="addonmodules.php?module=smsnet&action=run_cron" class="btn btn-warning">Executar Agora</a>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
+
             <div class="tab-pane <?= isset($_GET['action']) && $_GET['action'] === 'updatetemplate' ? 'active' : '' ?>" id="tab2">
             <div class="panel smsnet-card smsnet-table-card">
                 <div class="panel-heading">
@@ -940,12 +862,84 @@ function smsnet_output($vars)
             </div>
             </div>
         </div>
+        <div class="modal fade smsnet-modal" id="cronSetupModal" tabindex="-1" role="dialog" aria-labelledby="cronSetupModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-lg" role="document">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="cronSetupModalLabel">Configurar Tarefa Cron para Lembretes</h5>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <p>Para enviar lembretes agendados automaticamente, você precisa configurar uma tarefa cron no seu servidor. Siga as instruções abaixo com base no seu ambiente de hospedagem:</p>
+                        <h6><strong>1. Servidores Linux/cPanel</strong></h6>
+                        <p>1. Acesse o painel de controle do cPanel e vá para <strong>"Cron Jobs"</strong>.</p>
+                        <p>2. Adicione uma nova tarefa cron com a seguinte configuração:</p>
+                        <ul>
+                            <li><strong>Intervalo</strong>: Diariamente às 00:00 (ou escolha outro horário).</li>
+                            <li><strong>Comando</strong>: <code>php -q /caminho/para/whmcs/modules/addons/smsnet/cron.php</code></li>
+                        </ul>
+                        <p>Exemplo de comando (substitua pelo caminho real do seu WHMCS):</p>
+                        <pre><code>0 0 * * * php -q /home/usuario/public_html/whmcs/modules/addons/smsnet/cron.php</code></pre>
+                        <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('0 0 * * * php -q /home/usuario/public_html/whmcs/modules/addons/smsnet/cron.php')">Copiar Comando</button>
+                        <h6><strong>2. Servidores Windows</strong></h6>
+                        <p>1. Abra o <strong>Agendador de Tarefas</strong> no Windows.</p>
+                        <p>2. Crie uma nova tarefa com as seguintes configurações:</p>
+                        <ul>
+                            <li><strong>Acionador</strong>: Diariamente às 00:00.</li>
+                            <li><strong>Ação</strong>: Iniciar um programa.</li>
+                            <li><strong>Programa</strong>: <code>C:\caminho\para\php.exe</code></li>
+                            <li><strong>Argumentos</strong>: <code>-q C:\caminho\para\whmcs\modules\addons\smsnet\cron.php</code></li>
+                        </ul>
+                        <p>Exemplo de argumentos (substitua pelos caminhos reais):</p>
+                        <pre><code>-q C:\inetpub\wwwroot\whmcs\modules\addons\smsnet\cron.php</code></pre>
+                        <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('-q C:\\inetpub\\wwwroot\\whmcs\\modules\\addons\\smsnet\\cron.php')">Copiar Argumentos</button>
+                        <h6><strong>3. Testando o Cron</strong></h6>
+                        <p>Para testar, execute o comando manualmente no terminal (Linux) ou prompt de comando (Windows):</p>
+                        <pre><code>php -q /caminho/para/whmcs/modules/addons/smsnet/cron.php</code></pre>
+                        <p>Verifique a aba "Logs" no módulo SMSNET para confirmar que o cron foi executado.</p>
+                        <h6><strong>Notas</strong></h6>
+                        <ul>
+                            <li>Substitua <code>/caminho/para/whmcs</code> pelo caminho real do seu WHMCS no servidor.</li>
+                            <li>Certifique-se de que o PHP está acessível via linha de comando. No Linux, use <code>which php</code> para encontrar o caminho. No Windows, verifique o caminho do <code>php.exe</code>.</li>
+                            <li>Se você usa um painel como Plesk, procure pela seção de tarefas agendadas e configure de forma semelhante.</li>
+                        </ul>
+                    </div><!-- .modal-body -->
+                </div><!-- .modal-content -->
+            </div><!-- .modal-dialog -->
+        </div><!-- .modal -->
+        <div class="modal fade smsnet-modal" id="runCronModal" tabindex="-1" role="dialog" aria-labelledby="runCronModalLabel" aria-hidden="true">
+            <div class="modal-dialog" role="document">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="runCronModalLabel">Executar Cron Manualmente</h5>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <p>Você está prestes a executar o cron manualmente para processar todos os lembretes agendados para hoje. Isso enviará mensagens para faturas em aberto conforme configurado.</p>
+                        <p><strong>Atenção:</strong> Certifique-se de que o módulo está ativo e as configurações de envio estão corretas antes de prosseguir.</p>
+                    </div><!-- .modal-body -->
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+                        <a href="addonmodules.php?module=smsnet&action=run_cron" class="btn btn-warning">Executar Agora</a>
+                    </div>
+                </div><!-- .modal-content -->
+            </div><!-- .modal-dialog -->
+        </div><!-- .modal -->
     <script>
         // --- Fix das abas: ativa/desativa panes e respeita hash/estado inicial ---
         (function($){
+            var $wrapper = $('.smsnet-wrapper');
+            var $tabs = $wrapper.find('.smsnet-tabs');
+            var $content = $wrapper.find('.tab-content');
+
             function activateTab(target) {
-                var $tabs = $('.nav-tabs');
-                var $content = $('.tab-content');
+                if (!$wrapper.length) {
+                    return;
+                }
 
                 // Normaliza target
                 if (!target || !$content.find(target).length) {
@@ -961,12 +955,16 @@ function smsnet_output($vars)
             }
 
             $(function(){
+                if (!$wrapper.length) {
+                    return;
+                }
+
                 // Inicial: por hash ou pelo li.active definido pelo PHP
-                var initial = window.location.hash && $('.tab-content '+window.location.hash).length ? window.location.hash : ($('.nav-tabs li.active a').attr('href') || '#tab1');
+                var initial = window.location.hash && $content.find(window.location.hash).length ? window.location.hash : ($tabs.find('li.active a').attr('href') || '#tab1');
                 activateTab(initial);
 
                 // Clique nas abas
-                $('.nav-tabs').on('click', 'a.tab-top', function(e){
+                $tabs.on('click', 'a.tab-top', function(e){
                     e.preventDefault();
                     var href = $(this).attr('href');
                     activateTab(href);
@@ -990,6 +988,12 @@ function smsnet_output($vars)
             $("#tableschedules").DataTable({
                 "pageLength": 25,
                 "order": [[0, "desc"]]
+            });
+
+            $('a.tab-top').on('shown.bs.tab', function () {
+                $.fn.dataTable
+                    .tables({ visible: true, api: true })
+                    .columns.adjust();
             });
         });
     </script>
