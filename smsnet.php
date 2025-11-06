@@ -324,7 +324,7 @@ function smsnet_output($vars)
         .smsnet-panel select.form-control {
             color: #1b365d !important;
             background-color: #ffffff !important;
-            text-shadow: none !important;
+            text-shadow: 0 0 0 #1b365d !important;
             -webkit-text-fill-color: #1b365d !important;
             appearance: menulist;
             -webkit-appearance: menulist;
@@ -339,6 +339,7 @@ function smsnet_output($vars)
         .smsnet-panel select.form-control:invalid {
             color: #1b365d !important;
             -webkit-text-fill-color: #1b365d !important;
+            text-shadow: 0 0 0 #1b365d !important;
         }
 
         .smsnet-wrapper {
