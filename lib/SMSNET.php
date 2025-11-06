@@ -70,6 +70,7 @@ class SMSNET
     public function __construct()
     {
         $this->ensureSchedulesTableExists();
+        $this->ensureConfigurationSchemaIsUpToDate();
 
         if (!Capsule::schema()->hasTable('mod_smsnet')) {
             $this->recordDetailedLog('[SMSNET Gateway] Tabela de configuração mod_smsnet ausente. Ative o módulo para concluir a instalação.', true);
@@ -99,6 +100,51 @@ class SMSNET
             }
         } else {
             $this->recordDetailedLog('[SMSNET Gateway] Tabela de templates mod_smsnet_templates ausente. Reative o módulo para recriar os dados padrão.', true);
+        }
+    }
+
+    /**
+     * ensureConfigurationSchemaIsUpToDate
+     * Garante que a estrutura da tabela de configuração contenha as colunas esperadas
+     */
+    private function ensureConfigurationSchemaIsUpToDate()
+    {
+        try {
+            $schema = Capsule::schema();
+            if (!$schema->hasTable('mod_smsnet')) {
+                return;
+            }
+
+            $tableName = 'mod_smsnet';
+            $columnsAdded = [];
+
+            if (!$schema->hasColumn($tableName, 'reminder_days')) {
+                $schema->table($tableName, function ($table) {
+                    $table->text('reminder_days')->nullable();
+                });
+                $columnsAdded[] = 'reminder_days';
+
+                Capsule::table($tableName)
+                    ->whereNull('reminder_days')
+                    ->update(['reminder_days' => '-1,0,5,10,15']);
+            }
+
+            if (!$schema->hasColumn($tableName, 'enable_detailed_logs')) {
+                $schema->table($tableName, function ($table) {
+                    $table->boolean('enable_detailed_logs')->default(0);
+                });
+                $columnsAdded[] = 'enable_detailed_logs';
+
+                Capsule::table($tableName)
+                    ->whereNull('enable_detailed_logs')
+                    ->update(['enable_detailed_logs' => 0]);
+            }
+
+            if (!empty($columnsAdded)) {
+                $this->recordDetailedLog('[SMSNET Gateway] Estrutura de configuração atualizada automaticamente: ' . implode(', ', $columnsAdded), true);
+            }
+        } catch (\Throwable $exception) {
+            $this->recordDetailedLog('[SMSNET Gateway] Falha ao garantir estrutura de configuração: ' . $exception->getMessage(), true);
         }
     }
 
