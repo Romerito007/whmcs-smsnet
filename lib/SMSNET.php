@@ -568,8 +568,130 @@ class SMSNET
         return ['result' => false, 'message' => '<b>Erro!</b> Ação inválida ou parâmetros ausentes.'];
     }
 
+
     /**
      * AdjustDate
      * Método fácil de formatação de datas (01/01/2020)
      */
     private function AdjustDate($date)
+    {
+        if (empty($date) || $date === '0000-00-00') {
+            if ($this->config && $this->config->enable_detailed_logs) {
+                logActivity('[SMSNET Gateway] Erro ao formatar data: valor vazio ou inválido recebido');
+            }
+            return '';
+        }
+
+        $timestamp = strtotime($date);
+        if ($timestamp === false) {
+            if ($this->config && $this->config->enable_detailed_logs) {
+                logActivity('[SMSNET Gateway] Erro ao formatar data: não foi possível converter "' . $date . '"');
+            }
+            return '';
+        }
+
+        return date('d/m/Y', $timestamp);
+    }
+
+    /**
+     * AdjustValue
+     * Método fácil de formatação de valores (0,00)
+     */
+    private function AdjustValue($value)
+    {
+        if ($value === null || $value === '') {
+            if ($this->config && $this->config->enable_detailed_logs) {
+                logActivity('[SMSNET Gateway] Erro ao formatar valor: valor vazio ou nulo recebido');
+            }
+            return '0,00';
+        }
+
+        if (is_string($value)) {
+            $normalized = str_replace(' ', '', $value);
+            if (strpos($normalized, ',') !== false && strpos($normalized, '.') === false) {
+                $normalized = str_replace(',', '.', $normalized);
+            } else {
+                $normalized = str_replace(',', '', $normalized);
+            }
+            $value = $normalized;
+        }
+
+        $number = (float)$value;
+        return number_format($number, 2, ',', '.');
+    }
+
+    /**
+     * SendMessage
+     * Realiza o envio de mensagens para o cliente informado
+     */
+    public function SendMessage($client, $message)
+    {
+        if (!$this->config) {
+            logActivity('[SMSNET Gateway] Erro ao enviar mensagem: Configuração do módulo não encontrada');
+            return false;
+        }
+
+        if ($this->config->username === null || $this->config->password === null || $this->config->status === 'deactive') {
+            if ($this->config && $this->config->enable_detailed_logs) {
+                logActivity('[SMSNET Gateway] Erro ao enviar mensagem: Configurações inválidas ou módulo desativado');
+            }
+            return false;
+        }
+
+        if (!$client) {
+            if ($this->config && $this->config->enable_detailed_logs) {
+                logActivity('[SMSNET Gateway] Erro ao enviar mensagem: Objeto de cliente inválido');
+            }
+            return false;
+        }
+
+        if ($this->VerifyClientPermission($client) === false) {
+            if ($this->config && $this->config->enable_detailed_logs) {
+                logActivity('[SMSNET Gateway] Envio de mensagem cancelado: Cliente ID ' . $client->id . ' optou por não receber notificações');
+            }
+            return false;
+        }
+
+        $number = $this->AdjustNumber($client);
+        if (empty($number)) {
+            if ($this->config && $this->config->enable_detailed_logs) {
+                logActivity('[SMSNET Gateway] Erro ao enviar mensagem: Número de telefone inválido para o cliente ID ' . $client->id);
+            }
+            return false;
+        }
+
+        $message = trim((string)$message);
+        if ($message === '') {
+            if ($this->config && $this->config->enable_detailed_logs) {
+                logActivity('[SMSNET Gateway] Erro ao enviar mensagem: Conteúdo da mensagem vazio para o cliente ID ' . $client->id);
+            }
+            return false;
+        }
+
+        $this->data = [
+            'username' => $this->config->username,
+            'password' => $this->config->password,
+            'to' => $number,
+            'msg' => $message,
+        ];
+
+        $result = $this->cURL();
+        $this->data = [];
+
+        if ($result) {
+            Capsule::table('mod_smsnet_logs')->insert([
+                'message' => $message,
+                'clientid' => $client->id,
+                'created_at' => date('Y-m-d H:i:s'),
+                'updated_at' => date('Y-m-d H:i:s')
+            ]);
+            return true;
+        }
+
+        if ($this->config && $this->config->enable_detailed_logs) {
+            logActivity('[SMSNET Gateway] Erro ao enviar mensagem: Falha na comunicação com a API para o cliente ID ' . $client->id);
+        }
+
+        return false;
+    }
+}
