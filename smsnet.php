@@ -288,6 +288,10 @@ function smsnet_output($vars)
     $customfields = Capsule::table('tblcustomfields')->where('type', 'client');
     ?>
     <style>
+        /* --- Fix das abas: garante esconder panes não ativos em qualquer tema --- */
+        .tab-content > .tab-pane { display: none; }
+        .tab-content > .active { display: block; }
+
         .smsnet-wrapper {
             max-width: 1180px;
             margin: 0 auto 40px;
@@ -747,8 +751,25 @@ function smsnet_output($vars)
                                     <li>Se você usa um painel como Plesk, procure pela seção de tarefas agendadas e configure de forma semelhante.</li>
                                 </ul>
                             </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-dismiss="modal">Fechar</button>
+                        </div>
+                        <div class="modal fade smsnet-modal" id="runCronModal" tabindex="-1" role="dialog" aria-labelledby="runCronModalLabel" aria-hidden="true">
+                            <div class="modal-dialog" role="document">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title" id="runCronModalLabel">Executar Cron Manualmente</h5>
+                                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                                            <span aria-hidden="true">&times;</span>
+                                        </button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <p>Você está prestes a executar o cron manualmente para processar todos os lembretes agendados para hoje. Isso enviará mensagens para faturas em aberto conforme configurado.</p>
+                                        <p><strong>Atenção:</strong> Certifique-se de que o módulo está ativo e as configurações de envio estão corretas antes de prosseguir.</p>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+                                        <a href="addonmodules.php?module=smsnet&action=run_cron" class="btn btn-warning">Executar Agora</a>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -920,6 +941,45 @@ function smsnet_output($vars)
             </div>
         </div>
     <script>
+        // --- Fix das abas: ativa/desativa panes e respeita hash/estado inicial ---
+        (function($){
+            function activateTab(target) {
+                var $tabs = $('.nav-tabs');
+                var $content = $('.tab-content');
+
+                // Normaliza target
+                if (!target || !$content.find(target).length) {
+                    var $current = $tabs.find('li.active a.tab-top');
+                    target = $current.length ? $current.attr('href') : '#tab1';
+                }
+
+                $tabs.find('li').removeClass('active');
+                $tabs.find('a[href="'+target+'"]').parent().addClass('active');
+
+                $content.find('.tab-pane').removeClass('active');
+                $content.find(target).addClass('active');
+            }
+
+            $(function(){
+                // Inicial: por hash ou pelo li.active definido pelo PHP
+                var initial = window.location.hash && $('.tab-content '+window.location.hash).length ? window.location.hash : ($('.nav-tabs li.active a').attr('href') || '#tab1');
+                activateTab(initial);
+
+                // Clique nas abas
+                $('.nav-tabs').on('click', 'a.tab-top', function(e){
+                    e.preventDefault();
+                    var href = $(this).attr('href');
+                    activateTab(href);
+                    if (history && history.replaceState) {
+                        history.replaceState(null, null, href);
+                    } else {
+                        window.location.hash = href;
+                    }
+                });
+            });
+        })(jQuery);
+
+        // DataTables
         $(document).ready(function () {
             $("#tabletemplates").DataTable({
                 "pageLength": 25
