@@ -30,6 +30,9 @@ class SMSNET
     private $post;
     private $get;
     private $data = [];
+    private $detailedLoggingEnabled = false;
+    private $defaultCountryCode = '55';
+    private $lastApiResponse = ['httpcode' => null, 'body' => null];
 
     /**
      * __construct
@@ -39,9 +42,135 @@ class SMSNET
     public function __construct()
     {
         $this->config = Capsule::table('mod_smsnet')->first();
+        if ($this->config && isset($this->config->enable_detailed_logs)) {
+            $this->detailedLoggingEnabled = (int)$this->config->enable_detailed_logs === 1;
+        }
+
+        if ($this->config && isset($this->config->default_country_code) && !empty($this->config->default_country_code)) {
+            $countryCode = preg_replace('/\D+/', '', $this->config->default_country_code);
+            if (!empty($countryCode)) {
+                $this->defaultCountryCode = $countryCode;
+            }
+        } elseif (defined('SMSNET_DEFAULT_COUNTRY_CODE')) {
+            $countryCode = preg_replace('/\D+/', '', SMSNET_DEFAULT_COUNTRY_CODE);
+            if (!empty($countryCode)) {
+                $this->defaultCountryCode = $countryCode;
+            }
+        }
+
         foreach (Capsule::table('mod_smsnet_templates')->get() as $template) {
             $this->templates[$template->id] = $template;
         }
+    }
+
+    /**
+     * logDetailed
+     * Centraliza o controle de registro de logs detalhados do módulo
+     */
+    private function logDetailed($message, $force = false)
+    {
+        if ($force || $this->detailedLoggingEnabled) {
+            logActivity($message);
+        }
+    }
+
+    /**
+     * refreshConfiguration
+     * Recarrega as configurações do módulo após uma atualização
+     */
+    private function refreshConfiguration()
+    {
+        $this->config = Capsule::table('mod_smsnet')->first();
+        if ($this->config && isset($this->config->enable_detailed_logs)) {
+            $this->detailedLoggingEnabled = (int)$this->config->enable_detailed_logs === 1;
+        }
+        if ($this->config && isset($this->config->default_country_code) && !empty($this->config->default_country_code)) {
+            $countryCode = preg_replace('/\D+/', '', $this->config->default_country_code);
+            if (!empty($countryCode)) {
+                $this->defaultCountryCode = $countryCode;
+            }
+        }
+    }
+
+    /**
+     * buildMessageForClient
+     * Aplica substituições padrão e personalizadas em mensagens
+     */
+    private function buildMessageForClient($message, $client, array $variables = [])
+    {
+        if (!$client) {
+            return trim((string)$message);
+        }
+
+        $replacements = [
+            '%name%' => $client->firstname,
+            '%completename%' => trim($client->firstname . ' ' . $client->lastname),
+            '%company%' => $client->companyname,
+            '%email%' => $client->email,
+            '%phone%' => $client->phonenumber,
+        ];
+
+        foreach ($variables as $key => $value) {
+            $key = (string)$key;
+            if ($key !== '') {
+                $replacements['%' . $key . '%'] = $value;
+            }
+        }
+
+        return strtr($message, $replacements);
+    }
+
+    /**
+     * normalizeTemplateVariables
+     * Aplica formatações padrão em variáveis utilizadas nos templates
+     */
+    private function normalizeTemplateVariables(array $variables)
+    {
+        if (isset($variables['duedate'])) {
+            $variables['duedate'] = $this->AdjustDate($variables['duedate']);
+        }
+
+        if (isset($variables['value'])) {
+            $variables['value'] = $this->AdjustValue($variables['value']);
+        }
+
+        return $variables;
+    }
+
+    /**
+     * sanitizeMessage
+     * Remove caracteres inválidos e normaliza espaços na mensagem
+     */
+    private function sanitizeMessage($message)
+    {
+        $message = preg_replace("/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/u", ' ', (string)$message);
+        $message = preg_replace('/[ \t]{2,}/', ' ', $message);
+        return trim($message);
+    }
+
+    /**
+     * normalizePhoneNumber
+     * Normaliza e valida números de telefone, adicionando o DDI quando necessário
+     */
+    private function normalizePhoneNumber($number)
+    {
+        $digits = preg_replace('/\D+/', '', (string)$number);
+
+        if (empty($digits)) {
+            return '';
+        }
+
+        if (strpos($digits, $this->defaultCountryCode) !== 0) {
+            if (strlen($digits) >= 10 && strlen($digits) <= 11) {
+                $digits = $this->defaultCountryCode . $digits;
+            }
+        }
+
+        if (strlen($digits) < 10 || strlen($digits) > 13) {
+            return '';
+        }
+
+        return $digits;
     }
 
     /**
@@ -79,9 +208,7 @@ class SMSNET
                     break;
             }
         }
-        if ($this->config && $this->config->enable_detailed_logs) {
-            logActivity('[SMSNET Gateway] Erro ao processar ação: Ação inválida ou não fornecida');
-        }
+        $this->logDetailed('[SMSNET Gateway] Erro ao processar ação: Ação inválida ou não fornecida');
         return ['result' => false, 'message' => '<b>Erro!</b> Ação inválida ou não fornecida.'];
     }
 
@@ -97,13 +224,13 @@ class SMSNET
             return is_numeric($day) && (int)$day == $day;
         });
         if (empty($days)) {
-            logActivity('[SMSNET Gateway] Erro ao salvar configurações: Dias de lembrete inválidos');
+            $this->logDetailed('[SMSNET Gateway] Erro ao salvar configurações: Dias de lembrete inválidos', true);
             return ['result' => false, 'message' => '<b>Erro!</b> Os dias de lembrete devem ser números inteiros separados por vírgulas (ex.: -1,0,5,10,15).'];
         }
 
         // Validar username e password
         if (empty($this->post['username']) || empty($this->post['password'])) {
-            logActivity('[SMSNET Gateway] Erro ao salvar configurações: Usuário ou senha não fornecidos');
+            $this->logDetailed('[SMSNET Gateway] Erro ao salvar configurações: Usuário ou senha não fornecidos', true);
             return ['result' => false, 'message' => '<b>Erro!</b> Usuário e senha são obrigatórios.'];
         }
 
@@ -124,10 +251,12 @@ class SMSNET
 
         if (isset($this->post['clearlogs'])) {
             Capsule::table('mod_smsnet_logs')->truncate();
-            logActivity('[SMSNET Gateway] Logs do módulo limpos pelo usuário');
+            $this->logDetailed('[SMSNET Gateway] Logs do módulo limpos pelo usuário', true);
         }
 
-        logActivity('[SMSNET Gateway] Configurações do módulo salvas com sucesso');
+        $this->refreshConfiguration();
+
+        $this->logDetailed('[SMSNET Gateway] Configurações do módulo salvas com sucesso', true);
         return ['result' => true, 'message' => '<i class="fa fa-check-circle" aria-hidden="true"></i> Tudo certo! <b>Dados do módulo atualizados com sucesso.</b>'];
     }
 
@@ -137,7 +266,7 @@ class SMSNET
      */
     private function __ConfigureCron()
     {
-        logActivity('[SMSNET Gateway] Configuração de cron registrada pelo usuário');
+        $this->logDetailed('[SMSNET Gateway] Configuração de cron registrada pelo usuário', true);
         return ['result' => true, 'message' => '<i class="fa fa-check-circle" aria-hidden="true"></i> Instruções de configuração do cron exibidas. Siga o tutorial para configurar no servidor.'];
     }
 
@@ -149,16 +278,12 @@ class SMSNET
     {
         // Verificar se é um administrador logado
         if (!isset($_SESSION['adminid'])) {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Tentativa de executar cron manualmente rejeitada: Usuário não é administrador');
-            }
+            $this->logDetailed('[SMSNET Gateway] Tentativa de executar cron manualmente rejeitada: Usuário não é administrador');
             return ['result' => false, 'message' => '<b>Erro!</b> Apenas administradores podem executar o cron manualmente.'];
         }
 
         if ($this->config->status !== 'active') {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Tentativa de executar cron manualmente rejeitada: Módulo desativado');
-            }
+            $this->logDetailed('[SMSNET Gateway] Tentativa de executar cron manualmente rejeitada: Módulo desativado');
             return ['result' => false, 'message' => '<b>Erro!</b> O módulo está desativado.'];
         }
 
@@ -169,9 +294,7 @@ class SMSNET
             ->get();
 
         if ($schedules->isEmpty()) {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Cron manual executado: Nenhum lembrete agendado para hoje (' . $today . ')');
-            }
+            $this->logDetailed('[SMSNET Gateway] Cron manual executado: Nenhum lembrete agendado para hoje (' . $today . ')');
             return ['result' => true, 'message' => '<i class="fa fa-check-circle" aria-hidden="true"></i> Tudo certo! <b>Nenhum lembrete agendado para hoje.</b>'];
         }
 
@@ -181,9 +304,7 @@ class SMSNET
         foreach ($schedules as $schedule) {
             $invoice = Capsule::table('tblinvoices')->where('id', $schedule->invoiceid)->first();
             if (!$invoice) {
-                if ($this->config && $this->config->enable_detailed_logs) {
-                    logActivity('[SMSNET Gateway] Cron manual: Fatura #' . $schedule->invoiceid . ' não encontrada para o lembrete ID ' . $schedule->id);
-                }
+                $this->logDetailed('[SMSNET Gateway] Cron manual: Fatura #' . $schedule->invoiceid . ' não encontrada para o lembrete ID ' . $schedule->id);
                 Capsule::table('mod_smsnet_schedules')
                     ->where('id', $schedule->id)
                     ->update(['status' => 'failed', 'updated_at' => date('Y-m-d H:i:s')]);
@@ -192,9 +313,7 @@ class SMSNET
             }
 
             if ($invoice->status !== 'Unpaid') {
-                if ($this->config && $this->config->enable_detailed_logs) {
-                    logActivity('[SMSNET Gateway] Cron manual: Fatura #' . $schedule->invoiceid . ' não está em aberto, marcando lembrete ID ' . $schedule->id . ' como enviado');
-                }
+                $this->logDetailed('[SMSNET Gateway] Cron manual: Fatura #' . $schedule->invoiceid . ' não está em aberto, marcando lembrete ID ' . $schedule->id . ' como enviado');
                 Capsule::table('mod_smsnet_schedules')
                     ->where('id', $schedule->id)
                     ->update(['status' => 'sent', 'updated_at' => date('Y-m-d H:i:s')]);
@@ -204,9 +323,7 @@ class SMSNET
 
             $client = Client::find($schedule->clientid);
             if (!$client) {
-                if ($this->config && $this->config->enable_detailed_logs) {
-                    logActivity('[SMSNET Gateway] Cron manual: Cliente ID ' . $schedule->clientid . ' não encontrado para o lembrete ID ' . $schedule->id);
-                }
+                $this->logDetailed('[SMSNET Gateway] Cron manual: Cliente ID ' . $schedule->clientid . ' não encontrado para o lembrete ID ' . $schedule->id);
                 Capsule::table('mod_smsnet_schedules')
                     ->where('id', $schedule->id)
                     ->update(['status' => 'failed', 'updated_at' => date('Y-m-d H:i:s')]);
@@ -215,17 +332,13 @@ class SMSNET
             }
 
             if ($this->SendMessage($client, $schedule->message)) {
-                if ($this->config && $this->config->enable_detailed_logs) {
-                    logActivity('[SMSNET Gateway] Cron manual: Lembrete ID ' . $schedule->id . ' enviado com sucesso para cliente ID ' . $schedule->clientid);
-                }
+                $this->logDetailed('[SMSNET Gateway] Cron manual: Lembrete ID ' . $schedule->id . ' enviado com sucesso para cliente ID ' . $schedule->clientid);
                 Capsule::table('mod_smsnet_schedules')
                     ->where('id', $schedule->id)
                     ->update(['status' => 'sent', 'updated_at' => date('Y-m-d H:i:s')]);
                 $success_count++;
             } else {
-                if ($this->config && $this->config->enable_detailed_logs) {
-                    logActivity('[SMSNET Gateway] Cron manual: Falha ao enviar lembrete ID ' . $schedule->id . ' para cliente ID ' . $schedule->clientid);
-                }
+                $this->logDetailed('[SMSNET Gateway] Cron manual: Falha ao enviar lembrete ID ' . $schedule->id . ' para cliente ID ' . $schedule->clientid);
                 Capsule::table('mod_smsnet_schedules')
                     ->where('id', $schedule->id)
                     ->update(['status' => 'failed', 'updated_at' => date('Y-m-d H:i:s')]);
@@ -233,7 +346,7 @@ class SMSNET
             }
         }
 
-        logActivity('[SMSNET Gateway] Cron manual finalizado: Processados ' . $schedules->count() . ' lembretes, ' . $success_count . ' enviados com sucesso, ' . $fail_count . ' falharam');
+        $this->logDetailed('[SMSNET Gateway] Cron manual finalizado: Processados ' . $schedules->count() . ' lembretes, ' . $success_count . ' enviados com sucesso, ' . $fail_count . ' falharam', true);
         return ['result' => true, 'message' => '<i class="fa fa-check-circle" aria-hidden="true"></i> Tudo certo! <b>Cron executado: ' . $success_count . ' lembretes enviados, ' . $fail_count . ' falharam.</b>'];
     }
 
@@ -244,16 +357,12 @@ class SMSNET
     private function __EditTemplate()
     {
         if (!isset($this->post['messageid'])) {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro ao editar template: ID do template não fornecido');
-            }
+            $this->logDetailed('[SMSNET Gateway] Erro ao editar template: ID do template não fornecido');
             return ['result' => false, 'message' => '<b>Erro!</b> ID do template não fornecido.'];
         }
 
         if (!Capsule::table('mod_smsnet_templates')->where('id', $this->post['messageid'])->exists()) {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro ao editar template #' . $this->post['messageid'] . ': Template não encontrado');
-            }
+            $this->logDetailed('[SMSNET Gateway] Erro ao editar template #' . $this->post['messageid'] . ': Template não encontrado');
             return ['result' => false, 'message' => '<b>Erro!</b> O template solicitado para edição não existe no banco de dados.'];
         }
 
@@ -264,7 +373,7 @@ class SMSNET
                 'updated_at' => date('Y-m-d H:i:s')
             ]);
 
-        logActivity('[SMSNET Gateway] Template #' . $this->post['messageid'] . ' editado com sucesso');
+        $this->logDetailed('[SMSNET Gateway] Template #' . $this->post['messageid'] . ' editado com sucesso', true);
         return ['result' => true, 'message' => '<i class="fa fa-check-circle" aria-hidden="true"></i> Tudo certo! <b>Template #' . $this->post['messageid'] . ' editado com sucesso</b>'];
     }
 
@@ -275,61 +384,36 @@ class SMSNET
     private function __ManualMessage()
     {
         if (!isset($this->post['userid'])) {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro no envio de mensagem manual: ID do cliente não fornecido');
-            }
+            $this->logDetailed('[SMSNET Gateway] Erro no envio de mensagem manual: ID do cliente não fornecido');
             return ['result' => false, 'message' => '<b>Erro!</b> ID do cliente não fornecido.'];
         }
 
         if ($this->config->username === null || $this->config->password === null || $this->config->status === 'deactive') {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Envio de mensagem manual rejeitado: Configurações inválidas ou módulo desativado');
-            }
+            $this->logDetailed('[SMSNET Gateway] Envio de mensagem manual rejeitado: Configurações inválidas ou módulo desativado');
             return ['result' => false, 'message' => '<b>Erro!</b> Configurações do módulo inválidas ou desativadas.'];
         }
 
         $client = Client::find($this->post['userid']);
         if (!$client) {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Envio de mensagem manual rejeitado: Cliente ID ' . $this->post['userid'] . ' não encontrado');
-            }
+            $this->logDetailed('[SMSNET Gateway] Envio de mensagem manual rejeitado: Cliente ID ' . $this->post['userid'] . ' não encontrado');
             return ['result' => false, 'message' => '<b>Erro!</b> Cliente não encontrado.'];
         }
 
         if ($this->VerifyClientPermission($client) === false) {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Envio de mensagem manual rejeitado: O cliente ' . $client->firstname . ' ' . $client->lastname . ' (' . $client->email . ') não deseja ser notificado');
-            }
+            $this->logDetailed('[SMSNET Gateway] Envio de mensagem manual rejeitado: O cliente ' . $client->firstname . ' ' . $client->lastname . ' (' . $client->email . ') não deseja ser notificado');
             return ['result' => false, 'message' => '<b>Erro!</b> O cliente não deseja ser notificado.'];
         }
 
-        $this->post['message'] = str_replace('%name%', $client->firstname, $this->post['message']);
-        $this->post['message'] = str_replace('%completename%', $client->firstname . ' ' . $client->lastname, $this->post['message']);
-        $this->post['message'] = str_replace('%company%', $client->companyname, $this->post['message']);
-        $this->post['message'] = str_replace('%email%', $client->email, $this->post['message']);
-        $this->post['message'] = str_replace('%phone%', $client->phonenumber, $this->post['message']);
-        $this->data = [
-            'username' => $this->config->username,
-            'password' => $this->config->password,
-            'to' => $this->AdjustNumber($client),
-            'msg' => $this->post['message'],
-        ];
-        if ($this->cURL()) {
-            Capsule::table('mod_smsnet_logs')->insert(
-                [
-                    'message' => $this->post['message'],
-                    'clientid' => $this->post['userid'],
-                    'created_at' => date('Y-m-d H:i:s'),
-                    'updated_at' => date('Y-m-d H:i:s')
-                ]);
+        $message = $this->buildMessageForClient($this->post['message'], $client);
 
-            logActivity('[SMSNET Gateway] Mensagem manual enviada com sucesso para cliente ID ' . $this->post['userid']);
+        if ($this->SendMessage($client, $message)) {
+            $this->logDetailed('[SMSNET Gateway] Mensagem manual enviada com sucesso para cliente ID ' . $this->post['userid'], true);
             return ['result' => true, 'message' => '<i class="fa fa-check-circle" aria-hidden="true"></i> Tudo certo! <b>Mensagem manual enviada com sucesso!</b>'];
         } else {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro no envio de mensagem manual para cliente ID ' . $this->post['userid'] . ': Erro de comunicação');
-            }
-            return ['result' => false, 'message' => '<b>Erro!</b> Falha ao enviar mensagem manual (debug: erro de comunicação).'];
+            $apiInfo = $this->GetLastApiResponse();
+            $error = $apiInfo['body'] ?? 'erro de comunicação';
+            $this->logDetailed('[SMSNET Gateway] Erro no envio de mensagem manual para cliente ID ' . $this->post['userid'] . ': ' . $error);
+            return ['result' => false, 'message' => '<b>Erro!</b> Falha ao enviar mensagem manual (debug: ' . $error . ').'];
         }
     }
 
@@ -350,9 +434,7 @@ class SMSNET
                 $field->value = trim($field->value);
 
                 if ($field->value === 'NÃO' || $field->value === 'Não' || $field->value === 'Nao' || $field->value === 'N' || $field->value === 'n') {
-                    if ($this->config && $this->config->enable_detailed_logs) {
-                        logActivity('[SMSNET Gateway] Verificação de permissão: Cliente ID ' . $client->id . ' recusou notificações');
-                    }
+                    $this->logDetailed('[SMSNET Gateway] Verificação de permissão: Cliente ID ' . $client->id . ' recusou notificações');
                     return false;
                 }
             }
@@ -368,27 +450,28 @@ class SMSNET
     {
         $phonefieldid = (int)$this->config->alternativephonefieldid;
 
+        $number = '';
+
         if ($phonefieldid != 0) {
             $field = Capsule::table('tblcustomfieldsvalues')->where('fieldid', $phonefieldid)->where('relid', $client->id)->first();
-            if (!$field) {
-                if ($this->config && $this->config->enable_detailed_logs) {
-                    logActivity('[SMSNET Gateway] Erro ao formatar número de telefone para cliente ID ' . $client->id . ': Campo personalizado não encontrado');
-                }
-                return '';
+            if ($field && !empty($field->value)) {
+                $number = $field->value;
+            } elseif (!$field) {
+                $this->logDetailed('[SMSNET Gateway] Erro ao formatar número de telefone para cliente ID ' . $client->id . ': Campo personalizado não encontrado');
             }
-            $number = str_replace(['(', ')', ' ', '-', '.', '+'], '', $field->value);
-            $number = trim($number);
-        } else {
-            $number = str_replace(['(', ')', ' ', '-', '.', '+'], '', $client->phonenumber);
-            $number = trim($number);
         }
 
-        if (empty($number)) {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro ao formatar número de telefone para cliente ID ' . $client->id . ': Número inválido ou vazio');
-            }
+        if ($number === '') {
+            $number = $client->phonenumber;
         }
-        return $number;
+
+        $normalized = $this->normalizePhoneNumber($number);
+
+        if (empty($normalized)) {
+            $this->logDetailed('[SMSNET Gateway] Erro ao formatar número de telefone para cliente ID ' . $client->id . ': Número inválido ou vazio');
+        }
+
+        return $normalized;
     }
 
     /**
@@ -398,9 +481,7 @@ class SMSNET
     private function cURL()
     {
         if (empty($this->data)) {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro interno: Parâmetros necessários não definidos ou nulos');
-            }
+            $this->logDetailed('[SMSNET Gateway] Erro interno: Parâmetros necessários não definidos ou nulos');
             throw new Exception('[SMSNET Gateway] Erro interno: Parâmetros necessários não definidos ou nulos.');
         }
 
@@ -408,17 +489,26 @@ class SMSNET
         $curl = curl_init($url);
         curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
         $body = curl_exec($curl);
+        if ($body === false) {
+            $error = curl_error($curl);
+            $httpcode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+            curl_close($curl);
+            $this->lastApiResponse = ['httpcode' => $httpcode ?: 0, 'body' => $error];
+            $this->logDetailed('[SMSNET Gateway] Erro no processo de envio de mensagem: ' . $error);
+            return false;
+        }
+
         $httpcode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         curl_close($curl);
 
+        $this->lastApiResponse = ['httpcode' => $httpcode, 'body' => $body];
+
         if ($httpcode == 200) {
             return true;
-        } else {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro no processo de envio de mensagem, HTTP Code: ' . $httpcode . ', Resposta: ' . $body);
-            }
-            return false;
         }
+
+        $this->logDetailed('[SMSNET Gateway] Erro no processo de envio de mensagem, HTTP Code: ' . $httpcode . ', Resposta: ' . $body);
+        return false;
     }
 
     /**
@@ -431,9 +521,7 @@ class SMSNET
             $invoice = Capsule::table('tblinvoices')->where('id', $this->get['invoiceid'])->first();
 
             if (!$invoice) {
-                if ($this->config && $this->config->enable_detailed_logs) {
-                    logActivity('[SMSNET Gateway] Erro ao enviar lembrete de fatura: Fatura #' . $this->get['invoiceid'] . ' não encontrada');
-                }
+                $this->logDetailed('[SMSNET Gateway] Erro ao enviar lembrete de fatura: Fatura #' . $this->get['invoiceid'] . ' não encontrada');
                 return ['result' => false, 'message' => '<b>Erro!</b> Fatura não encontrada.'];
             }
 
@@ -444,42 +532,38 @@ class SMSNET
                     $ArquivoXML = $boletofacil ? simplexml_load_string($boletofacil->xml) : null;
                     $URLBoleto = ($ArquivoXML && !empty($ArquivoXML->data->charges->charge->link)) ? $ArquivoXML->data->charges->charge->link : "";
                     $URLPix = "";
-                    if ($this->config && $this->config->enable_detailed_logs && empty($URLBoleto)) {
-                        logActivity('[SMSNET Gateway] Erro ao obter link de boleto para fatura #' . $invoice->id . ': Dados do BoletoFacil não encontrados');
+                    if ($this->detailedLoggingEnabled && empty($URLBoleto)) {
+                        $this->logDetailed('[SMSNET Gateway] Erro ao obter link de boleto para fatura #' . $invoice->id . ': Dados do BoletoFacil não encontrados');
                     }
                 } elseif ($invoice->paymentmethod == "paghiper") {
                     $paghiper = Capsule::table('mod_paghiper')->where('order_id', $invoice->id)->first();
                     $URLBoleto = $paghiper && !empty($paghiper->url_slip_pdf) ? $paghiper->url_slip_pdf : "";
                     $URLPix = $paghiper && !empty($paghiper->pix_url) ? $paghiper->pix_url : "";
-                    if ($this->config && $this->config->enable_detailed_logs && (empty($URLBoleto) && empty($URLPix))) {
-                        logActivity('[SMSNET Gateway] Erro ao obter links para fatura #' . $invoice->id . ': Dados do PagHiper não encontrados');
+                    if ($this->detailedLoggingEnabled && (empty($URLBoleto) && empty($URLPix))) {
+                        $this->logDetailed('[SMSNET Gateway] Erro ao obter links para fatura #' . $invoice->id . ': Dados do PagHiper não encontrados');
                     }
                 } elseif ($invoice->paymentmethod == "cobrancaasaasmpay") {
                     $cobrancaasaasmpay = Capsule::table('mod_cobrancaasaasmpay')->where('fatura_id', $invoice->id)->first();
                     $URLBoleto = $cobrancaasaasmpay && !empty($cobrancaasaasmpay->url_boleto) ? $cobrancaasaasmpay->url_boleto : "";
                     $URLPix = "";
-                    if ($this->config && $this->config->enable_detailed_logs && empty($URLBoleto)) {
-                        logActivity('[SMSNET Gateway] Erro ao obter link de boleto para fatura #' . $invoice->id . ': Dados do Asaas não encontrados');
+                    if ($this->detailedLoggingEnabled && empty($URLBoleto)) {
+                        $this->logDetailed('[SMSNET Gateway] Erro ao obter link de boleto para fatura #' . $invoice->id . ': Dados do Asaas não encontrados');
                     }
                 } elseif ($invoice->paymentmethod == "mercadopago") {
                     $mercadopago = Capsule::table('mercadopago_transactions')->where('invoice_id', $invoice->id)->first();
                     $URLBoleto = "";
                     $URLPix = $mercadopago && !empty($mercadopago->pix_url) ? $mercadopago->pix_url : "";
-                    if ($this->config && $this->config->enable_detailed_logs && empty($URLPix)) {
-                        logActivity('[SMSNET Gateway] Erro ao obter link PIX para fatura #' . $invoice->id . ': Dados do Mercado Pago não encontrados');
+                    if ($this->detailedLoggingEnabled && empty($URLPix)) {
+                        $this->logDetailed('[SMSNET Gateway] Erro ao obter link PIX para fatura #' . $invoice->id . ': Dados do Mercado Pago não encontrados');
                     }
                 } else {
                     $URLBoleto = "";
                     $URLPix = "";
-                    if ($this->config && $this->config->enable_detailed_logs) {
-                        logActivity('[SMSNET Gateway] Método de pagamento não suportado para fatura #' . $invoice->id . ': ' . $invoice->paymentmethod);
-                    }
+                    $this->logDetailed('[SMSNET Gateway] Método de pagamento não suportado para fatura #' . $invoice->id . ': ' . $invoice->paymentmethod);
                 }
                 $client = Client::find($invoice->userid);
                 if (!$client) {
-                    if ($this->config && $this->config->enable_detailed_logs) {
-                        logActivity('[SMSNET Gateway] Erro ao enviar lembrete de fatura #' . $this->get['invoiceid'] . ': Cliente ID ' . $invoice->userid . ' não encontrado');
-                    }
+                    $this->logDetailed('[SMSNET Gateway] Erro ao enviar lembrete de fatura #' . $this->get['invoiceid'] . ': Cliente ID ' . $invoice->userid . ' não encontrado');
                     return ['result' => false, 'message' => '<b>Erro!</b> Cliente não encontrado.'];
                 }
 
@@ -492,45 +576,35 @@ class SMSNET
                 $this->templates[2]->message = str_replace('%linkpix%', $URLPix, $this->templates[2]->message);
 
                 if ($this->SendMessage($client, $this->templates[2]->message)) {
-                    logActivity('[SMSNET Gateway] Lembrete de fatura #' . $this->get['invoiceid'] . ' enviado com sucesso para cliente ID ' . $invoice->userid);
+                    $this->logDetailed('[SMSNET Gateway] Lembrete de fatura #' . $this->get['invoiceid'] . ' enviado com sucesso para cliente ID ' . $invoice->userid, true);
                     return ['result' => true, 'message' => '<i class="fa fa-check-circle" aria-hidden="true"></i> Tudo certo! <b>Lembrete de fatura enviado com sucesso!</b>'];
                 } else {
-                    if ($this->config && $this->config->enable_detailed_logs) {
-                        logActivity('[SMSNET Gateway] Erro ao enviar lembrete de fatura #' . $this->get['invoiceid'] . ' para cliente ID ' . $invoice->userid . ': Erro de comunicação');
-                    }
+                    $this->logDetailed('[SMSNET Gateway] Erro ao enviar lembrete de fatura #' . $this->get['invoiceid'] . ' para cliente ID ' . $invoice->userid . ': Erro de comunicação');
                     return ['result' => false, 'message' => '<b>Erro!</b> Falha ao enviar lembrete de fatura (debug: erro de comunicação).'];
                 }
             }
 
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro ao enviar lembrete de fatura #' . $this->get['invoiceid'] . ': Fatura não está em aberto ou valor é zero');
-            }
+            $this->logDetailed('[SMSNET Gateway] Erro ao enviar lembrete de fatura #' . $this->get['invoiceid'] . ': Fatura não está em aberto ou valor é zero');
             return ['result' => false, 'message' => '<b>Erro!</b> A fatura não está em aberto ou o valor é zero.'];
         }
 
         if ($this->get['outputaction'] === 'service_ready' && isset($this->get['serviceid']) && $this->templates[15]->status === 'active') {
             $service = Capsule::table('tblhosting')->where('id', $this->get['serviceid'])->first();
             if (!$service) {
-                if ($this->config && $this->config->enable_detailed_logs) {
-                    logActivity('[SMSNET Gateway] Erro ao enviar notificação de serviço pronto: Serviço ID ' . $this->get['serviceid'] . ' não encontrado');
-                }
+                $this->logDetailed('[SMSNET Gateway] Erro ao enviar notificação de serviço pronto: Serviço ID ' . $this->get['serviceid'] . ' não encontrado');
                 return ['result' => false, 'message' => '<b>Erro!</b> Serviço não encontrado.'];
             }
 
             $product = Capsule::table('tblproducts')->where('id', $service->packageid)->first();
             if (!$product) {
-                if ($this->config && $this->config->enable_detailed_logs) {
-                    logActivity('[SMSNET Gateway] Erro ao enviar notificação de serviço pronto: Produto para serviço ID ' . $this->get['serviceid'] . ' não encontrado');
-                }
+                $this->logDetailed('[SMSNET Gateway] Erro ao enviar notificação de serviço pronto: Produto para serviço ID ' . $this->get['serviceid'] . ' não encontrado');
                 return ['result' => false, 'message' => '<b>Erro!</b> Produto não encontrado.'];
             }
 
             if ($service->domainstatus === 'Active') {
                 $client = Client::find($service->userid);
                 if (!$client) {
-                    if ($this->config && $this->config->enable_detailed_logs) {
-                        logActivity('[SMSNET Gateway] Erro ao enviar notificação de serviço pronto para serviço ID ' . $this->get['serviceid'] . ': Cliente ID ' . $service->userid . ' não encontrado');
-                    }
+                    $this->logDetailed('[SMSNET Gateway] Erro ao enviar notificação de serviço pronto para serviço ID ' . $this->get['serviceid'] . ': Cliente ID ' . $service->userid . ' não encontrado');
                     return ['result' => false, 'message' => '<b>Erro!</b> Cliente não encontrado.'];
                 }
 
@@ -546,25 +620,19 @@ class SMSNET
                 $this->templates[15]->message = str_replace('%password%', decrypt($service->password), $this->templates[15]->message);
 
                 if ($this->SendMessage($client, $this->templates[15]->message)) {
-                    logActivity('[SMSNET Gateway] Notificação de serviço pronto enviada com sucesso para serviço ID ' . $this->get['serviceid'] . ' e cliente ID ' . $service->userid);
+                    $this->logDetailed('[SMSNET Gateway] Notificação de serviço pronto enviada com sucesso para serviço ID ' . $this->get['serviceid'] . ' e cliente ID ' . $service->userid, true);
                     return ['result' => true, 'message' => '<i class="fa fa-check-circle" aria-hidden="true"></i> Tudo certo! <b>Notificação de Serviço Pronto enviado com sucesso!</b>'];
                 } else {
-                    if ($this->config && $this->config->enable_detailed_logs) {
-                        logActivity('[SMSNET Gateway] Erro ao enviar notificação de serviço pronto para serviço ID ' . $this->get['serviceid'] . ': Erro de comunicação');
-                    }
+                    $this->logDetailed('[SMSNET Gateway] Erro ao enviar notificação de serviço pronto para serviço ID ' . $this->get['serviceid'] . ': Erro de comunicação');
                     return ['result' => false, 'message' => '<b>Erro!</b> Falha ao enviar notificação de Serviço Pronto (debug: erro de comunicação).'];
                 }
             }
 
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro ao enviar notificação de serviço pronto: Serviço ID ' . $this->get['serviceid'] . ' não está ativo');
-            }
+            $this->logDetailed('[SMSNET Gateway] Erro ao enviar notificação de serviço pronto: Serviço ID ' . $this->get['serviceid'] . ' não está ativo');
             return ['result' => false, 'message' => '<b>Erro!</b> O serviço não está com o status "Ativo"'];
         }
 
-        if ($this->config && $this->config->enable_detailed_logs) {
-            logActivity('[SMSNET Gateway] Erro ao processar ação de saída: Ação inválida ou parâmetros ausentes');
-        }
+        $this->logDetailed('[SMSNET Gateway] Erro ao processar ação de saída: Ação inválida ou parâmetros ausentes');
         return ['result' => false, 'message' => '<b>Erro!</b> Ação inválida ou parâmetros ausentes.'];
     }
 
@@ -576,17 +644,13 @@ class SMSNET
     private function AdjustDate($date)
     {
         if (empty($date) || $date === '0000-00-00') {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro ao formatar data: valor vazio ou inválido recebido');
-            }
+            $this->logDetailed('[SMSNET Gateway] Erro ao formatar data: valor vazio ou inválido recebido');
             return '';
         }
 
         $timestamp = strtotime($date);
         if ($timestamp === false) {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro ao formatar data: não foi possível converter "' . $date . '"');
-            }
+            $this->logDetailed('[SMSNET Gateway] Erro ao formatar data: não foi possível converter "' . $date . '"');
             return '';
         }
 
@@ -600,9 +664,7 @@ class SMSNET
     private function AdjustValue($value)
     {
         if ($value === null || $value === '') {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro ao formatar valor: valor vazio ou nulo recebido');
-            }
+            $this->logDetailed('[SMSNET Gateway] Erro ao formatar valor: valor vazio ou nulo recebido');
             return '0,00';
         }
 
@@ -621,50 +683,124 @@ class SMSNET
     }
 
     /**
+     * SendTemplateMessage
+     * Envia uma mensagem baseada em um template salvo no módulo
+     */
+    public function SendTemplateMessage($templateId, $client, array $variables = [], $forceInactive = false)
+    {
+        if (!isset($this->templates[$templateId])) {
+            $this->logDetailed('[SMSNET Gateway] Erro ao enviar mensagem por template: Template #' . $templateId . ' não encontrado');
+            return false;
+        }
+
+        $template = $this->templates[$templateId];
+
+        if ($template->status !== 'active' && !$forceInactive) {
+            $this->logDetailed('[SMSNET Gateway] Erro ao enviar mensagem por template: Template #' . $templateId . ' está inativo');
+            return false;
+        }
+
+        $variables = $this->normalizeTemplateVariables($variables);
+        $message = $this->buildMessageForClient($template->message, $client, $variables);
+
+        return $this->SendMessage($client, $message);
+    }
+
+    /**
+     * SendBulkMessages
+     * Envia uma mensagem para vários clientes e retorna um resumo com estatísticas
+     */
+    public function SendBulkMessages(array $clientIds, $message, $stopOnError = false, array $variablesPerClient = [])
+    {
+        $summary = [
+            'requested' => count($clientIds),
+            'processed' => 0,
+            'sent' => 0,
+            'failed' => 0,
+            'errors' => [],
+        ];
+
+        $uniqueIds = array_values(array_unique(array_filter(array_map('intval', $clientIds), function ($id) {
+            return $id > 0;
+        })));
+
+        foreach ($uniqueIds as $clientId) {
+            $summary['processed']++;
+            $client = Client::find($clientId);
+
+            if (!$client) {
+                $this->logDetailed('[SMSNET Gateway] Envio em massa: Cliente ID ' . $clientId . ' não encontrado');
+                $summary['failed']++;
+                $summary['errors'][$clientId] = 'Cliente não encontrado';
+                if ($stopOnError) {
+                    break;
+                }
+                continue;
+            }
+
+            $variables = $variablesPerClient[$clientId] ?? [];
+            $personalizedMessage = $this->buildMessageForClient($message, $client, $this->normalizeTemplateVariables($variables));
+
+            if ($this->SendMessage($client, $personalizedMessage)) {
+                $summary['sent']++;
+            } else {
+                $summary['failed']++;
+                $apiInfo = $this->GetLastApiResponse();
+                $summary['errors'][$clientId] = $apiInfo['body'] ?? 'Falha na comunicação com a API';
+                if ($stopOnError) {
+                    break;
+                }
+            }
+        }
+
+        if ($summary['processed'] === 0) {
+            $this->logDetailed('[SMSNET Gateway] Envio em massa cancelado: Nenhum cliente válido informado');
+        }
+
+        return $summary;
+    }
+
+    /**
      * SendMessage
      * Realiza o envio de mensagens para o cliente informado
      */
     public function SendMessage($client, $message)
     {
         if (!$this->config) {
-            logActivity('[SMSNET Gateway] Erro ao enviar mensagem: Configuração do módulo não encontrada');
+            $this->logDetailed('[SMSNET Gateway] Erro ao enviar mensagem: Configuração do módulo não encontrada', true);
+            $this->lastApiResponse = ['httpcode' => null, 'body' => 'Configuração não encontrada'];
             return false;
         }
 
         if ($this->config->username === null || $this->config->password === null || $this->config->status === 'deactive') {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro ao enviar mensagem: Configurações inválidas ou módulo desativado');
-            }
+            $this->logDetailed('[SMSNET Gateway] Erro ao enviar mensagem: Configurações inválidas ou módulo desativado');
+            $this->lastApiResponse = ['httpcode' => null, 'body' => 'Configuração inválida'];
             return false;
         }
 
         if (!$client) {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro ao enviar mensagem: Objeto de cliente inválido');
-            }
+            $this->logDetailed('[SMSNET Gateway] Erro ao enviar mensagem: Objeto de cliente inválido');
+            $this->lastApiResponse = ['httpcode' => null, 'body' => 'Cliente inválido'];
             return false;
         }
 
         if ($this->VerifyClientPermission($client) === false) {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Envio de mensagem cancelado: Cliente ID ' . $client->id . ' optou por não receber notificações');
-            }
+            $this->logDetailed('[SMSNET Gateway] Envio de mensagem cancelado: Cliente ID ' . $client->id . ' optou por não receber notificações');
+            $this->lastApiResponse = ['httpcode' => null, 'body' => 'Cliente sem permissão'];
             return false;
         }
 
         $number = $this->AdjustNumber($client);
         if (empty($number)) {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro ao enviar mensagem: Número de telefone inválido para o cliente ID ' . $client->id);
-            }
+            $this->logDetailed('[SMSNET Gateway] Erro ao enviar mensagem: Número de telefone inválido para o cliente ID ' . $client->id);
+            $this->lastApiResponse = ['httpcode' => null, 'body' => 'Telefone inválido'];
             return false;
         }
 
-        $message = trim((string)$message);
+        $message = $this->sanitizeMessage($message);
         if ($message === '') {
-            if ($this->config && $this->config->enable_detailed_logs) {
-                logActivity('[SMSNET Gateway] Erro ao enviar mensagem: Conteúdo da mensagem vazio para o cliente ID ' . $client->id);
-            }
+            $this->logDetailed('[SMSNET Gateway] Erro ao enviar mensagem: Conteúdo da mensagem vazio para o cliente ID ' . $client->id);
+            $this->lastApiResponse = ['httpcode' => null, 'body' => 'Mensagem vazia'];
             return false;
         }
 
@@ -685,13 +821,22 @@ class SMSNET
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s')
             ]);
+            $httpCode = isset($this->lastApiResponse['httpcode']) ? $this->lastApiResponse['httpcode'] : 200;
+            $this->logDetailed('[SMSNET Gateway] Mensagem enviada com sucesso para o cliente ID ' . $client->id . ', HTTP Code: ' . $httpCode);
             return true;
         }
 
-        if ($this->config && $this->config->enable_detailed_logs) {
-            logActivity('[SMSNET Gateway] Erro ao enviar mensagem: Falha na comunicação com a API para o cliente ID ' . $client->id);
-        }
+        $this->logDetailed('[SMSNET Gateway] Erro ao enviar mensagem: Falha na comunicação com a API para o cliente ID ' . $client->id);
 
         return false;
+    }
+
+    /**
+     * GetLastApiResponse
+     * Retorna o último HTTP Code e corpo recebidos da API
+     */
+    public function GetLastApiResponse()
+    {
+        return $this->lastApiResponse;
     }
 }
