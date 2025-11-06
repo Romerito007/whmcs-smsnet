@@ -41,6 +41,13 @@ class SMSNET
      */
     public function __construct()
     {
+        $this->ensureSchedulesTableExists();
+
+        if (!Capsule::schema()->hasTable('mod_smsnet')) {
+            $this->logDetailed('[SMSNET Gateway] Tabela de configuração mod_smsnet ausente. Ative o módulo para concluir a instalação.', true);
+            return;
+        }
+
         $this->config = Capsule::table('mod_smsnet')->first();
         if ($this->config && isset($this->config->enable_detailed_logs)) {
             $this->detailedLoggingEnabled = (int)$this->config->enable_detailed_logs === 1;
@@ -58,9 +65,152 @@ class SMSNET
             }
         }
 
-        foreach (Capsule::table('mod_smsnet_templates')->get() as $template) {
-            $this->templates[$template->id] = $template;
+        if (Capsule::schema()->hasTable('mod_smsnet_templates')) {
+            foreach (Capsule::table('mod_smsnet_templates')->get() as $template) {
+                $this->templates[$template->id] = $template;
+            }
+        } else {
+            $this->logDetailed('[SMSNET Gateway] Tabela de templates mod_smsnet_templates ausente. Reative o módulo para recriar os dados padrão.', true);
         }
+    }
+
+    /**
+     * ensureSchedulesTableExists
+     * Garante que a tabela de agendamentos exista para instalações antigas
+     */
+    private function ensureSchedulesTableExists()
+    {
+        try {
+            $schema = Capsule::schema();
+            if ($schema->hasTable('mod_smsnet_schedules')) {
+                return;
+            }
+
+            $schema->create('mod_smsnet_schedules', function ($table) {
+                $table->increments('id');
+                $table->integer('invoiceid');
+                $table->integer('clientid');
+                $table->text('message');
+                $table->date('send_date');
+                $table->enum('status', ['pending', 'sent', 'failed'])->default('pending');
+                $table->text('created_at');
+                $table->text('updated_at');
+            });
+
+            $this->logDetailed('[SMSNET Gateway] Estrutura de agendamentos criada automaticamente (mod_smsnet_schedules).', true);
+        } catch (\Throwable $exception) {
+            $this->logDetailed('[SMSNET Gateway] Falha ao garantir estrutura de agendamentos: ' . $exception->getMessage(), true);
+        }
+    }
+
+    /**
+     * logDetailed
+     * Centraliza o controle de registro de logs detalhados do módulo
+     */
+    private function logDetailed($message, $force = false)
+    {
+        if ($force || $this->detailedLoggingEnabled) {
+            logActivity($message);
+        }
+    }
+
+    /**
+     * refreshConfiguration
+     * Recarrega as configurações do módulo após uma atualização
+     */
+    private function refreshConfiguration()
+    {
+        $this->config = Capsule::table('mod_smsnet')->first();
+        if ($this->config && isset($this->config->enable_detailed_logs)) {
+            $this->detailedLoggingEnabled = (int)$this->config->enable_detailed_logs === 1;
+        }
+        if ($this->config && isset($this->config->default_country_code) && !empty($this->config->default_country_code)) {
+            $countryCode = preg_replace('/\D+/', '', $this->config->default_country_code);
+            if (!empty($countryCode)) {
+                $this->defaultCountryCode = $countryCode;
+            }
+        }
+    }
+
+    /**
+     * buildMessageForClient
+     * Aplica substituições padrão e personalizadas em mensagens
+     */
+    private function buildMessageForClient($message, $client, array $variables = [])
+    {
+        if (!$client) {
+            return trim((string)$message);
+        }
+
+        $replacements = [
+            '%name%' => $client->firstname,
+            '%completename%' => trim($client->firstname . ' ' . $client->lastname),
+            '%company%' => $client->companyname,
+            '%email%' => $client->email,
+            '%phone%' => $client->phonenumber,
+        ];
+
+        foreach ($variables as $key => $value) {
+            $key = (string)$key;
+            if ($key !== '') {
+                $replacements['%' . $key . '%'] = $value;
+            }
+        }
+
+        return strtr($message, $replacements);
+    }
+
+    /**
+     * normalizeTemplateVariables
+     * Aplica formatações padrão em variáveis utilizadas nos templates
+     */
+    private function normalizeTemplateVariables(array $variables)
+    {
+        if (isset($variables['duedate'])) {
+            $variables['duedate'] = $this->AdjustDate($variables['duedate']);
+        }
+
+        if (isset($variables['value'])) {
+            $variables['value'] = $this->AdjustValue($variables['value']);
+        }
+
+        return $variables;
+    }
+
+    /**
+     * sanitizeMessage
+     * Remove caracteres inválidos e normaliza espaços na mensagem
+     */
+    private function sanitizeMessage($message)
+    {
+        $message = preg_replace("/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/u", ' ', (string)$message);
+        $message = preg_replace('/[ \t]{2,}/', ' ', $message);
+        return trim($message);
+    }
+
+    /**
+     * normalizePhoneNumber
+     * Normaliza e valida números de telefone, adicionando o DDI quando necessário
+     */
+    private function normalizePhoneNumber($number)
+    {
+        $digits = preg_replace('/\D+/', '', (string)$number);
+
+        if (empty($digits)) {
+            return '';
+        }
+
+        if (strpos($digits, $this->defaultCountryCode) !== 0) {
+            if (strlen($digits) >= 10 && strlen($digits) <= 11) {
+                $digits = $this->defaultCountryCode . $digits;
+            }
+        }
+
+        if (strlen($digits) < 10 || strlen($digits) > 13) {
+            return '';
+        }
+
+        return $digits;
     }
 
     /**

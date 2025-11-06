@@ -137,6 +137,8 @@ Para adicionar novos gateways, ajuste o arquivo `hooks.php`, busque os dados nec
 ## Logs e Solução de Problemas
 - Ative **Logs Detalhados** para registrar todas as ações relevantes.
 - Em falhas de envio, consulte o retorno de `GetLastApiResponse()` para obter o código HTTP e a resposta textual da API.
+- A partir da versão 1.2 o módulo recria automaticamente a tabela `mod_smsnet_schedules` quando ela não estiver presente. Basta acessar a área do addon ou executar o cron uma vez para que a estrutura seja verificada.
+- Caso o banco tenha sido restaurado sem as tabelas do módulo, reative-o no WHMCS para repovoar `mod_smsnet` e `mod_smsnet_templates`.
 - Os registros ficam disponíveis na tabela `mod_smsnet_logs` e na **Activity Log** do WHMCS.
 - A limpeza manual de logs está disponível nas configurações do módulo.
 
