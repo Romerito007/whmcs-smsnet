@@ -47,6 +47,18 @@ class SMSNET
             return $this->recordDetailedLog($message, $force);
         }
 
+        if ($name === 'buildMessageForClient') {
+            $message = $arguments[0] ?? '';
+            $client = $arguments[1] ?? null;
+            $variables = $arguments[2] ?? [];
+
+            if (!is_array($variables)) {
+                $variables = (array)$variables;
+            }
+
+            return $this->composeMessageForClient($message, $client, $variables);
+        }
+
         throw new \BadMethodCallException(sprintf('Call to undefined method %s::%s()', __CLASS__, $name));
     }
 
@@ -149,10 +161,10 @@ class SMSNET
     }
 
     /**
-     * buildMessageForClient
+     * composeMessageForClient
      * Aplica substituições padrão e personalizadas em mensagens
      */
-    private function buildMessageForClient($message, $client, array $variables = [])
+    private function composeMessageForClient($message, $client, array $variables = [])
     {
         if (!$client) {
             return trim((string)$message);
@@ -227,116 +239,6 @@ class SMSNET
         }
 
         return $digits;
-    }
-
-    /**
-     * buildMessageForClient
-     * Aplica substituições padrão e personalizadas em mensagens
-     */
-    private function buildMessageForClient($message, $client, array $variables = [])
-    {
-        if (!$client) {
-            return trim((string)$message);
-        }
-
-        $replacements = [
-            '%name%' => $client->firstname,
-            '%completename%' => trim($client->firstname . ' ' . $client->lastname),
-            '%company%' => $client->companyname,
-            '%email%' => $client->email,
-            '%phone%' => $client->phonenumber,
-        ];
-
-        foreach ($variables as $key => $value) {
-            $key = (string)$key;
-            if ($key !== '') {
-                $replacements['%' . $key . '%'] = $value;
-            }
-        }
-
-        return strtr($message, $replacements);
-    }
-
-    /**
-     * normalizeTemplateVariables
-     * Aplica formatações padrão em variáveis utilizadas nos templates
-     */
-    private function normalizeTemplateVariables(array $variables)
-    {
-        if (isset($variables['duedate'])) {
-            $variables['duedate'] = $this->AdjustDate($variables['duedate']);
-        }
-
-        if (isset($variables['value'])) {
-            $variables['value'] = $this->AdjustValue($variables['value']);
-        }
-
-        return $variables;
-    }
-
-    /**
-     * sanitizeMessage
-     * Remove caracteres inválidos e normaliza espaços na mensagem
-     */
-    private function sanitizeMessage($message)
-    {
-        $message = preg_replace("/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/u", ' ', (string)$message);
-        $message = preg_replace('/[ \t]{2,}/', ' ', $message);
-        return trim($message);
-    }
-
-    /**
-     * normalizePhoneNumber
-     * Normaliza e valida números de telefone, adicionando o DDI quando necessário
-     */
-    private function normalizePhoneNumber($number)
-    {
-        $digits = preg_replace('/\D+/', '', (string)$number);
-
-        if (empty($digits)) {
-            return '';
-        }
-
-        if (strpos($digits, $this->defaultCountryCode) !== 0) {
-            if (strlen($digits) >= 10 && strlen($digits) <= 11) {
-                $digits = $this->defaultCountryCode . $digits;
-            }
-        }
-
-        if (strlen($digits) < 10 || strlen($digits) > 13) {
-            return '';
-        }
-
-        return $digits;
-    }
-
-    /**
-     * logDetailed
-     * Centraliza o controle de registro de logs detalhados do módulo
-     */
-    private function logDetailed($message, $force = false)
-    {
-        if ($force || $this->detailedLoggingEnabled) {
-            logActivity($message);
-        }
-    }
-
-    /**
-     * refreshConfiguration
-     * Recarrega as configurações do módulo após uma atualização
-     */
-    private function refreshConfiguration()
-    {
-        $this->config = Capsule::table('mod_smsnet')->first();
-        if ($this->config && isset($this->config->enable_detailed_logs)) {
-            $this->detailedLoggingEnabled = (int)$this->config->enable_detailed_logs === 1;
-        }
-        if ($this->config && isset($this->config->default_country_code) && !empty($this->config->default_country_code)) {
-            $countryCode = preg_replace('/\D+/', '', $this->config->default_country_code);
-            if (!empty($countryCode)) {
-                $this->defaultCountryCode = $countryCode;
-            }
-        }
     }
 
     /**
@@ -651,7 +553,7 @@ class SMSNET
             return ['result' => false, 'message' => '<b>Erro!</b> O cliente não deseja ser notificado.'];
         }
 
-        $message = $this->buildMessageForClient($this->post['message'], $client);
+        $message = $this->composeMessageForClient($this->post['message'], $client);
 
         if ($this->SendMessage($client, $message)) {
             $this->recordDetailedLog('[SMSNET Gateway] Mensagem manual enviada com sucesso para cliente ID ' . $this->post['userid'], true);
@@ -916,12 +818,32 @@ class SMSNET
         }
 
         if (is_string($value)) {
-            $normalized = str_replace(' ', '', $value);
-            if (strpos($normalized, ',') !== false && strpos($normalized, '.') === false) {
-                $normalized = str_replace(',', '.', $normalized);
-            } else {
-                $normalized = str_replace(',', '', $normalized);
+            $normalized = str_replace(["\xC2\xA0", ' '], '', $value);
+            $normalized = preg_replace('/[^\d,\.\-]/u', '', $normalized);
+
+            if ($normalized === '' || $normalized === '-' || $normalized === '--') {
+                $this->recordDetailedLog('[SMSNET Gateway] Erro ao formatar valor: não foi possível interpretar "' . $value . '"');
+                return '0,00';
             }
+
+            if (preg_match('/^-?\d{1,3}(\.\d{3})*,\d+$/', $normalized)) {
+                // Formato brasileiro: 1.234,56
+                $normalized = str_replace('.', '', $normalized);
+                $normalized = str_replace(',', '.', $normalized);
+            } elseif (preg_match('/^-?\d{1,3}(,\d{3})*\.\d+$/', $normalized)) {
+                // Formato internacional: 1,234.56
+                $normalized = str_replace(',', '', $normalized);
+            } elseif (preg_match('/^-?\d{1,3}(\.\d{3})+$/', $normalized)) {
+                // Inteiro com milhares separados por ponto: 1.234
+                $normalized = str_replace('.', '', $normalized);
+            } elseif (preg_match('/^-?\d{1,3}(,\d{3})+$/', $normalized)) {
+                // Inteiro com milhares separados por vírgula: 1,234
+                $normalized = str_replace(',', '', $normalized);
+            } else {
+                // Qualquer outra combinação: assume vírgula como decimal
+                $normalized = str_replace(',', '.', $normalized);
+            }
+
             $value = $normalized;
         }
 
@@ -948,7 +870,7 @@ class SMSNET
         }
 
         $variables = $this->normalizeTemplateVariables($variables);
-        $message = $this->buildMessageForClient($template->message, $client, $variables);
+        $message = $this->composeMessageForClient($template->message, $client, $variables);
 
         return $this->SendMessage($client, $message);
     }
@@ -986,7 +908,7 @@ class SMSNET
             }
 
             $variables = $variablesPerClient[$clientId] ?? [];
-            $personalizedMessage = $this->buildMessageForClient($message, $client, $this->normalizeTemplateVariables($variables));
+            $personalizedMessage = $this->composeMessageForClient($message, $client, $this->normalizeTemplateVariables($variables));
 
             if ($this->SendMessage($client, $personalizedMessage)) {
                 $summary['sent']++;
