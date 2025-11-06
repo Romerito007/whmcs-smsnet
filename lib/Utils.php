@@ -22,7 +22,7 @@ function alert_smsnet($message, $type = 'success', $allowHtml = false)
 {
     $content = $allowHtml ? $message : htmlspecialchars($message, ENT_QUOTES, 'UTF-8');
 
-    return '<div class="alert alert-' . $type . ' text-center smsnet-alert">' . $content . '</div>';
+    return '<div class="alert alert-' . $type . ' smsnet-alert"><div class="smsnet-alert__content">' . $content . '</div></div>';
 }
 
 /**

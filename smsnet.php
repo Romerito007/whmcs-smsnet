@@ -356,16 +356,27 @@ function smsnet_output($vars)
         }
 
         .smsnet-alert {
-            margin: 0 0 25px;
-            border-radius: 12px;
+            margin: 0 auto 28px;
+            border-radius: 14px;
             border: none;
             box-shadow: 0 12px 30px rgba(27, 54, 93, 0.12);
             font-size: 15px;
-            padding: 16px 22px;
+            padding: 0;
+            max-width: 960px;
+            width: 100%;
         }
 
-        .smsnet-alert i {
-            margin-right: 8px;
+        .smsnet-alert__content {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            justify-content: flex-start;
+            padding: 18px 30px;
+            text-align: left;
+        }
+
+        .smsnet-alert__content i {
+            font-size: 18px;
         }
 
         .smsnet-tabs {
@@ -506,7 +517,17 @@ function smsnet_output($vars)
         }
 
         .smsnet-table-card .panel-body {
-            padding: 0;
+            padding: 26px 30px 34px;
+        }
+
+        .smsnet-table-card .panel-body > .table-responsive {
+            border-radius: 12px;
+            border: 1px solid #e6edf5;
+            box-shadow: inset 0 1px 0 rgba(230, 237, 245, 0.6);
+            background: #ffffff;
+            overflow: hidden;
+            overflow-x: auto;
+            padding: 22px 26px 26px;
         }
 
         .smsnet-table-card .table {
@@ -547,6 +568,14 @@ function smsnet_output($vars)
 
             .smsnet-tabs > li > a {
                 padding: 10px 18px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .smsnet-alert__content {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
             }
         }
 
@@ -595,7 +624,7 @@ function smsnet_output($vars)
             <li><a class="tab-top" href="#tab3" role="tab" data-toggle="tab" id="tabLink3" data-tab-id="3"><i class="fa fa-list-alt" aria-hidden="true"></i> Logs</a></li>
             <li><a class="tab-top" href="#tab4" role="tab" data-toggle="tab" id="tabLink4" data-tab-id="4"><i class="fa fa-calendar-check-o" aria-hidden="true"></i> Agendamentos</a></li>
         </ul>
-        <div class="tab-content admin-tabs" role="tabpanel" aria-live="polite">
+        <div class="tab-content admin-tabs">
             <div class="tab-pane <?= !isset($_GET['action']) || in_array($_GET['action'], ['configure', 'manualmessage', 'configure_cron', 'run_cron']) ? 'active' : '' ?>" id="tab1">
                 <div class="panel smsnet-card smsnet-panel">
                     <div class="panel-heading">
@@ -688,44 +717,39 @@ function smsnet_output($vars)
                                         </button>
                                     </div>
                                     <div class="modal-body">
-                                        <p>Para enviar lembretes agendados automaticamente, você precisa configurar uma tarefa cron no seu servidor. Siga as instruções abaixo com base no seu ambiente de hospedagem:</p>
-                                        <h6><strong>1. Servidores Linux/cPanel</strong></h6>
-                                        <p>1. Acesse o painel de controle do cPanel e vá para <strong>"Cron Jobs"</strong>.</p>
-                                        <p>2. Adicione uma nova tarefa cron com a seguinte configuração:</p>
-                                        <ul>
-                                            <li><strong>Intervalo</strong>: Diariamente às 00:00 (ou escolha outro horário).</li>
-                                            <li><strong>Comando</strong>: <code>php -q /caminho/para/whmcs/modules/addons/smsnet/cron.php</code></li>
-                                        </ul>
-                                        <p>Exemplo de comando (substitua pelo caminho real do seu WHMCS):</p>
-                                        <pre><code>0 0 * * * php -q /home/usuario/public_html/whmcs/modules/addons/smsnet/cron.php</code></pre>
-                                        <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('0 0 * * * php -q /home/usuario/public_html/whmcs/modules/addons/smsnet/cron.php')">Copiar Comando</button>
-                                        <h6><strong>2. Servidores Windows</strong></h6>
-                                        <p>1. Abra o <strong>Agendador de Tarefas</strong> no Windows.</p>
-                                        <p>2. Crie uma nova tarefa com as seguintes configurações:</p>
-                                        <ul>
-                                            <li><strong>Acionador</strong>: Diariamente às 00:00.</li>
-                                            <li><strong>Ação</strong>: Iniciar um programa.</li>
-                                            <li><strong>Programa</strong>: <code>C:\caminho\para\php.exe</code></li>
-                                            <li><strong>Argumentos</strong>: <code>-q C:\caminho\para\whmcs\modules\addons\smsnet\cron.php</code></li>
-                                        </ul>
-                                        <p>Exemplo de argumentos (substitua pelos caminhos reais):</p>
-                                        <pre><code>-q C:\inetpub\wwwroot\whmcs\modules\addons\smsnet\cron.php</code></pre>
-                                        <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('-q C:\\inetpub\\wwwroot\\whmcs\\modules\\addons\\smsnet\\cron.php')">Copiar Argumentos</button>
-                                        <h6><strong>3. Testando o Cron</strong></h6>
-                                        <p>Para testar, execute o comando manualmente no terminal (Linux) ou prompt de comando (Windows):</p>
-                                        <pre><code>php -q /caminho/para/whmcs/modules/addons/smsnet/cron.php</code></pre>
-                                        <p>Verifique a aba "Logs" no módulo SMSNET para confirmar que o cron foi executado.</p>
-                                        <h6><strong>Notas</strong></h6>
-                                        <ul>
-                                            <li>Substitua <code>/caminho/para/whmcs</code> pelo caminho real do seu WHMCS no servidor.</li>
-                                            <li>Certifique-se de que o PHP está acessível via linha de comando. No Linux, use <code>which php</code> para encontrar o caminho. No Windows, verifique o caminho do <code>php.exe</code>.</li>
-                                            <li>Se você usa um painel como Plesk, procure pela seção de tarefas agendadas e configure de forma semelhante.</li>
-                                        </ul>
-                                    </div>
-                                    <div class="modal-footer">
-                                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Fechar</button>
-                                    </div>
-                                </div>
+                                <p>Para enviar lembretes agendados automaticamente, você precisa configurar uma tarefa cron no seu servidor. Siga as instruções abaixo com base no seu ambiente de hospedagem:</p>
+                                <h6><strong>1. Servidores Linux/cPanel</strong></h6>
+                                <p>1. Acesse o painel de controle do cPanel e vá para <strong>"Cron Jobs"</strong>.</p>
+                                <p>2. Adicione uma nova tarefa cron com a seguinte configuração:</p>
+                                <ul>
+                                    <li><strong>Intervalo</strong>: Diariamente às 00:00 (ou escolha outro horário).</li>
+                                    <li><strong>Comando</strong>: <code>php -q /caminho/para/whmcs/modules/addons/smsnet/cron.php</code></li>
+                                </ul>
+                                <p>Exemplo de comando (substitua pelo caminho real do seu WHMCS):</p>
+                                <pre><code>0 0 * * * php -q /home/usuario/public_html/whmcs/modules/addons/smsnet/cron.php</code></pre>
+                                <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('0 0 * * * php -q /home/usuario/public_html/whmcs/modules/addons/smsnet/cron.php')">Copiar Comando</button>
+                                <h6><strong>2. Servidores Windows</strong></h6>
+                                <p>1. Abra o <strong>Agendador de Tarefas</strong> no Windows.</p>
+                                <p>2. Crie uma nova tarefa com as seguintes configurações:</p>
+                                <ul>
+                                    <li><strong>Acionador</strong>: Diariamente às 00:00.</li>
+                                    <li><strong>Ação</strong>: Iniciar um programa.</li>
+                                    <li><strong>Programa</strong>: <code>C:\caminho\para\php.exe</code></li>
+                                    <li><strong>Argumentos</strong>: <code>-q C:\caminho\para\whmcs\modules\addons\smsnet\cron.php</code></li>
+                                </ul>
+                                <p>Exemplo de argumentos (substitua pelos caminhos reais):</p>
+                                <pre><code>-q C:\inetpub\wwwroot\whmcs\modules\addons\smsnet\cron.php</code></pre>
+                                <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('-q C:\\inetpub\\wwwroot\\whmcs\\modules\\addons\\smsnet\\cron.php')">Copiar Argumentos</button>
+                                <h6><strong>3. Testando o Cron</strong></h6>
+                                <p>Para testar, execute o comando manualmente no terminal (Linux) ou prompt de comando (Windows):</p>
+                                <pre><code>php -q /caminho/para/whmcs/modules/addons/smsnet/cron.php</code></pre>
+                                <p>Verifique a aba "Logs" no módulo SMSNET para confirmar que o cron foi executado.</p>
+                                <h6><strong>Notas</strong></h6>
+                                <ul>
+                                    <li>Substitua <code>/caminho/para/whmcs</code> pelo caminho real do seu WHMCS no servidor.</li>
+                                    <li>Certifique-se de que o PHP está acessível via linha de comando. No Linux, use <code>which php</code> para encontrar o caminho. No Windows, verifique o caminho do <code>php.exe</code>.</li>
+                                    <li>Se você usa um painel como Plesk, procure pela seção de tarefas agendadas e configure de forma semelhante.</li>
+                                </ul>
                             </div>
                         </div>
                         <div class="modal fade smsnet-modal" id="runCronModal" tabindex="-1" role="dialog" aria-labelledby="runCronModalLabel" aria-hidden="true">
@@ -750,150 +774,170 @@ function smsnet_output($vars)
                         </div>
                     </div>
                 </div>
+                <div class="modal fade smsnet-modal" id="runCronModal" tabindex="-1" role="dialog" aria-labelledby="runCronModalLabel" aria-hidden="true">
+                    <div class="modal-dialog" role="document">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="runCronModalLabel">Executar Cron Manualmente</h5>
+                                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                                    <span aria-hidden="true">&times;</span>
+                                </button>
+                            </div>
+                            <div class="modal-body">
+                                <p>Você está prestes a executar o cron manualmente para processar todos os lembretes agendados para hoje. Isso enviará mensagens para faturas em aberto conforme configurado.</p>
+                                <p><strong>Atenção:</strong> Certifique-se de que o módulo está ativo e as configurações de envio estão corretas antes de prosseguir.</p>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+                                <a href="addonmodules.php?module=smsnet&action=run_cron" class="btn btn-warning">Executar Agora</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
             <div class="tab-pane <?= isset($_GET['action']) && $_GET['action'] === 'updatetemplate' ? 'active' : '' ?>" id="tab2">
-                <div class="panel smsnet-card smsnet-table-card">
-                    <div class="panel-heading">
-                        <h3><i class="fa fa-commenting" aria-hidden="true"></i> Templates de Mensagens</h3>
-                        <p>Personalize o texto enviado em cada evento automático do WHMCS.</p>
-                    </div>
-                    <div class="panel-body">
-                        <?= alert_smsnet('Os templates definem o conteúdo que será entregue ao seu cliente. Utilize as variáveis disponíveis para deixar cada mensagem personalizada.', 'info', true); ?>
-                        <div class="table-responsive">
-                            <table id="tabletemplates" class="table table-striped table-hover" style="width: 100% !important">
-                                <thead>
+            <div class="panel smsnet-card smsnet-table-card">
+                <div class="panel-heading">
+                    <h3><i class="fa fa-commenting" aria-hidden="true"></i> Templates de Mensagens</h3>
+                    <p>Personalize o texto enviado em cada evento automático do WHMCS.</p>
+                </div>
+                <div class="panel-body">
+                    <?= alert_smsnet('Os templates definem o conteúdo que será entregue ao seu cliente. Utilize as variáveis disponíveis para deixar cada mensagem personalizada.', 'info', true); ?>
+                    <div class="table-responsive">
+                        <table id="tabletemplates" class="table table-striped table-hover" style="width: 100% !important">
+                            <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Tipo da Mensagem</th>
+                                <th>Mensagem</th>
+                                <th>Status</th>
+                                <th></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <?php foreach ($templates->get() as $template) : ?>
                                 <tr>
-                                    <th>#</th>
-                                    <th>Tipo da Mensagem</th>
-                                    <th>Mensagem</th>
-                                    <th>Status</th>
-                                    <th></th>
+                                    <th><?= htmlspecialchars($template->id, ENT_QUOTES, 'UTF-8') ?></th>
+                                    <th><?= htmlspecialchars(messagetype_smsnet($template->type), ENT_QUOTES, 'UTF-8') ?></th>
+                                    <th><?= htmlspecialchars($template->message, ENT_QUOTES, 'UTF-8') ?></th>
+                                    <th><label class="label label-<?= $template->status === 'active' ? 'success' : 'danger' ?>"><span><?= $template->status === 'active' ? 'Ativado' : 'Desativado' ?></span></label></th>
+                                    <th>
+                                        <button class="btn btn-info btn-sm" data-toggle="modal" data-target="#editmodal-<?= htmlspecialchars($template->id, ENT_QUOTES, 'UTF-8') ?>">Editar</button>
+                                    </th>
                                 </tr>
-                                </thead>
-                                <tbody>
-                                <?php foreach ($templates->get() as $template) : ?>
-                                    <tr>
-                                        <th><?= htmlspecialchars($template->id, ENT_QUOTES, 'UTF-8') ?></th>
-                                        <th><?= htmlspecialchars(messagetype_smsnet($template->type), ENT_QUOTES, 'UTF-8') ?></th>
-                                        <th><?= htmlspecialchars($template->message, ENT_QUOTES, 'UTF-8') ?></th>
-                                        <th><label class="label label-<?= $template->status === 'active' ? 'success' : 'danger' ?>"><span><?= $template->status === 'active' ? 'Ativado' : 'Desativado' ?></span></label></th>
-                                        <th>
-                                            <button class="btn btn-info btn-sm" data-toggle="modal" data-target="#editmodal-<?= htmlspecialchars($template->id, ENT_QUOTES, 'UTF-8') ?>">Editar</button>
-                                        </th>
-                                    </tr>
-                                    <div class="modal fade smsnet-modal" id="editmodal-<?= htmlspecialchars($template->id, ENT_QUOTES, 'UTF-8') ?>" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
-                                        <div class="modal-dialog" role="document">
-                                            <div class="modal-content">
-                                                <div class="modal-header">
-                                                    <h5 class="modal-title" id="exampleModalLabel">Mensagem: #<?= htmlspecialchars($template->id, ENT_QUOTES, 'UTF-8') ?> - <?= htmlspecialchars(messagetype_smsnet($template->type), ENT_QUOTES, 'UTF-8') ?></h5>
-                                                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                                                        <span aria-hidden="true">&times;</span>
-                                                    </button>
-                                                </div>
-                                                <form action="addonmodules.php?module=smsnet&action=updatetemplate" method="post">
-                                                    <input type="hidden" name="messageid" value="<?= htmlspecialchars($template->id, ENT_QUOTES, 'UTF-8') ?>">
-                                                    <div class="modal-body">
-                                                        <div class="form-group">
-                                                            <label>Mensagem</label>
-                                                            <textarea class="form-control" name="message" rows="10" style="resize: none;" required><?= htmlspecialchars($template->message, ENT_QUOTES, 'UTF-8') ?></textarea>
-                                                        </div>
-                                                        <hr>
-                                                        <p><strong>Variáveis Disponíveis</strong></p>
-                                                        <?= variables_smsnet($template->id) ?>
-                                                        <hr>
-                                                        <div class="form-group">
-                                                            <label>Status</label>
-                                                            <select class="form-control" name="status">
-                                                                <option value="active" <?= $template->status === 'active' ? 'selected' : '' ?>>Ativado</option>
-                                                                <option value="deactive" <?= $template->status === 'deactive' ? 'selected' : '' ?>>Desativado</option>
-                                                            </select>
-                                                            <small class="text-danger">* Se desativado, esta mensagem não será enviada</small>
-                                                        </div>
-                                                    </div>
-                                                    <div class="modal-footer">
-                                                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Fechar</button>
-                                                        <button type="submit" class="btn btn-primary">Salvar</button>
-                                                    </div>
-                                                </form>
+                                <div class="modal fade smsnet-modal" id="editmodal-<?= htmlspecialchars($template->id, ENT_QUOTES, 'UTF-8') ?>" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+                                    <div class="modal-dialog" role="document">
+                                        <div class="modal-content">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title" id="exampleModalLabel">Mensagem: #<?= htmlspecialchars($template->id, ENT_QUOTES, 'UTF-8') ?> - <?= htmlspecialchars(messagetype_smsnet($template->type), ENT_QUOTES, 'UTF-8') ?></h5>
+                                                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                                                    <span aria-hidden="true">&times;</span>
+                                                </button>
                                             </div>
+                                            <form action="addonmodules.php?module=smsnet&action=updatetemplate" method="post">
+                                                <input type="hidden" name="messageid" value="<?= htmlspecialchars($template->id, ENT_QUOTES, 'UTF-8') ?>">
+                                                <div class="modal-body">
+                                                    <div class="form-group">
+                                                        <label>Mensagem</label>
+                                                        <textarea class="form-control" name="message" rows="10" style="resize: none;" required><?= htmlspecialchars($template->message, ENT_QUOTES, 'UTF-8') ?></textarea>
+                                                    </div>
+                                                    <hr>
+                                                    <p><strong>Variáveis Disponíveis</strong></p>
+                                                    <?= variables_smsnet($template->id) ?>
+                                                    <hr>
+                                                    <div class="form-group">
+                                                        <label>Status</label>
+                                                        <select class="form-control" name="status">
+                                                            <option value="active" <?= $template->status === 'active' ? 'selected' : '' ?>>Ativado</option>
+                                                            <option value="deactive" <?= $template->status === 'deactive' ? 'selected' : '' ?>>Desativado</option>
+                                                        </select>
+                                                        <small class="text-danger">* Se desativado, esta mensagem não será enviada</small>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Fechar</button>
+                                                    <button type="submit" class="btn btn-primary">Salvar</button>
+                                                </div>
+                                            </form>
                                         </div>
                                     </div>
-                                <?php endforeach ?>
-                                </tbody>
-                            </table>
-                        </div>
+                                </div>
+                            <?php endforeach ?>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
+            </div>
             </div>
             <div class="tab-pane" id="tab3">
-                <div class="panel smsnet-card smsnet-table-card">
-                    <div class="panel-heading">
-                        <h3><i class="fa fa-list-alt" aria-hidden="true"></i> Logs de Entrega</h3>
-                        <p>Acompanhe o histórico completo de mensagens enviadas para cada cliente.</p>
-                    </div>
-                    <div class="panel-body">
-                        <div class="table-responsive">
-                            <table id="tablelog" class="table table-striped table-hover" style="width: 100% !important">
-                                <thead>
+            <div class="panel smsnet-card smsnet-table-card">
+                <div class="panel-heading">
+                    <h3><i class="fa fa-list-alt" aria-hidden="true"></i> Logs de Entrega</h3>
+                    <p>Acompanhe o histórico completo de mensagens enviadas para cada cliente.</p>
+                </div>
+                <div class="panel-body">
+                    <div class="table-responsive">
+                        <table id="tablelog" class="table table-striped table-hover" style="width: 100% !important">
+                            <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Cliente</th>
+                                <th>Mensagem</th>
+                                <th>Data do Envio</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <?php foreach ($logs->get() as $log):
+                                $client = Client::find($log->clientid); ?>
                                 <tr>
-                                    <th>#</th>
-                                    <th>Cliente</th>
-                                    <th>Mensagem</th>
-                                    <th>Data do Envio</th>
+                                    <th><?= htmlspecialchars($log->id, ENT_QUOTES, 'UTF-8') ?></th>
+                                    <th><a href="clientssummary.php?userid=<?= (int)$log->clientid ?>" target="_blank"><?= $client ? htmlspecialchars($client->firstname . ' ' . $client->lastname . ' (Id: ' . $log->clientid . ')', ENT_QUOTES, 'UTF-8') : 'Cliente ID: ' . htmlspecialchars($log->clientid, ENT_QUOTES, 'UTF-8') ?></a></th>
+                                    <th><?= htmlspecialchars($log->message, ENT_QUOTES, 'UTF-8') ?></th>
+                                    <th><?= htmlspecialchars(date('d/m/Y H:i:s', strtotime($log->created_at)), ENT_QUOTES, 'UTF-8') ?></th>
                                 </tr>
-                                </thead>
-                                <tbody>
-                                <?php foreach ($logs->get() as $log):
-                                    $client = Client::find($log->clientid); ?>
-                                    <tr>
-                                        <th><?= htmlspecialchars($log->id, ENT_QUOTES, 'UTF-8') ?></th>
-                                        <th><a href="clientssummary.php?userid=<?= (int)$log->clientid ?>" target="_blank"><?= $client ? htmlspecialchars($client->firstname . ' ' . $client->lastname . ' (Id: ' . $log->clientid . ')', ENT_QUOTES, 'UTF-8') : 'Cliente ID: ' . htmlspecialchars($log->clientid, ENT_QUOTES, 'UTF-8') ?></a></th>
-                                        <th><?= htmlspecialchars($log->message, ENT_QUOTES, 'UTF-8') ?></th>
-                                        <th><?= htmlspecialchars(date('d/m/Y H:i:s', strtotime($log->created_at)), ENT_QUOTES, 'UTF-8') ?></th>
-                                    </tr>
-                                <?php endforeach ?>
-                                </tbody>
-                            </table>
-                        </div>
+                            <?php endforeach ?>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
+            </div>
             <div class="tab-pane" id="tab4">
-                <div class="panel smsnet-card smsnet-table-card">
-                    <div class="panel-heading">
-                        <h3><i class="fa fa-calendar-check-o" aria-hidden="true"></i> Agendamentos de Lembretes</h3>
-                        <p>Monitore os envios programados automaticamente e acompanhe o status de cada lembrete.</p>
-                    </div>
-                    <div class="panel-body">
-                        <div class="table-responsive">
-                            <table id="tableschedules" class="table table-striped table-hover" style="width: 100% !important">
-                                <thead>
+            <div class="panel smsnet-card smsnet-table-card">
+                <div class="panel-heading">
+                    <h3><i class="fa fa-calendar-check-o" aria-hidden="true"></i> Agendamentos de Lembretes</h3>
+                    <p>Monitore os envios programados automaticamente e acompanhe o status de cada lembrete.</p>
+                </div>
+                <div class="panel-body">
+                    <div class="table-responsive">
+                        <table id="tableschedules" class="table table-striped table-hover" style="width: 100% !important">
+                            <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Fatura</th>
+                                <th>Cliente</th>
+                                <th>Mensagem</th>
+                                <th>Data de Envio</th>
+                                <th>Status</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <?php foreach ($schedules->get() as $schedule):
+                                $client = Client::find($schedule->clientid); ?>
                                 <tr>
-                                    <th>#</th>
-                                    <th>Fatura</th>
-                                    <th>Cliente</th>
-                                    <th>Mensagem</th>
-                                    <th>Data de Envio</th>
-                                    <th>Status</th>
+                                    <th><?= htmlspecialchars($schedule->id, ENT_QUOTES, 'UTF-8') ?></th>
+                                    <th><?= htmlspecialchars($schedule->invoiceid, ENT_QUOTES, 'UTF-8') ?></th>
+                                    <th><a href="clientssummary.php?userid=<?= (int)$schedule->clientid ?>" target="_blank"><?= $client ? htmlspecialchars($client->firstname . ' ' . $client->lastname, ENT_QUOTES, 'UTF-8') : 'Cliente ID: ' . htmlspecialchars($schedule->clientid, ENT_QUOTES, 'UTF-8') ?></a></th>
+                                    <th><?= htmlspecialchars($schedule->message, ENT_QUOTES, 'UTF-8') ?></th>
+                                    <th><?= htmlspecialchars(date('d/m/Y', strtotime($schedule->send_date)), ENT_QUOTES, 'UTF-8') ?></th>
+                                    <th><label class="label label-<?= $schedule->status === 'pending' ? 'warning' : ($schedule->status === 'sent' ? 'success' : 'danger') ?>"><?= htmlspecialchars(ucfirst($schedule->status), ENT_QUOTES, 'UTF-8') ?></label></th>
                                 </tr>
-                                </thead>
-                                <tbody>
-                                <?php foreach ($schedules->get() as $schedule):
-                                    $client = Client::find($schedule->clientid); ?>
-                                    <tr>
-                                        <th><?= htmlspecialchars($schedule->id, ENT_QUOTES, 'UTF-8') ?></th>
-                                        <th><?= htmlspecialchars($schedule->invoiceid, ENT_QUOTES, 'UTF-8') ?></th>
-                                        <th><a href="clientssummary.php?userid=<?= (int)$schedule->clientid ?>" target="_blank"><?= $client ? htmlspecialchars($client->firstname . ' ' . $client->lastname, ENT_QUOTES, 'UTF-8') : 'Cliente ID: ' . htmlspecialchars($schedule->clientid, ENT_QUOTES, 'UTF-8') ?></a></th>
-                                        <th><?= htmlspecialchars($schedule->message, ENT_QUOTES, 'UTF-8') ?></th>
-                                        <th><?= htmlspecialchars(date('d/m/Y', strtotime($schedule->send_date)), ENT_QUOTES, 'UTF-8') ?></th>
-                                        <th><label class="label label-<?= $schedule->status === 'pending' ? 'warning' : ($schedule->status === 'sent' ? 'success' : 'danger') ?>"><?= htmlspecialchars(ucfirst($schedule->status), ENT_QUOTES, 'UTF-8') ?></label></th>
-                                    </tr>
-                                <?php endforeach ?>
-                                </tbody>
-                            </table>
-                        </div>
+                            <?php endforeach ?>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
+            </div>
             </div>
         </div>
     <script>
