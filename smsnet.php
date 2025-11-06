@@ -490,7 +490,6 @@ function smsnet_output($vars)
         .smsnet-panel .form-control {
             border-radius: 10px;
             border: 1px solid #d8e1ef;
-            padding: 11px 14px;
             box-shadow: none;
             background-color: #ffffff;
             color: #1b365d;
