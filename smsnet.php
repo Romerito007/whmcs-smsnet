@@ -745,8 +745,7 @@ function smsnet_output($vars)
                     </div>
                 </div>
             </div>
-        </div>
-        <div class="tab-pane <?= isset($_GET['action']) && $_GET['action'] === 'updatetemplate' ? 'active' : '' ?>" id="tab2">
+            <div class="tab-pane <?= isset($_GET['action']) && $_GET['action'] === 'updatetemplate' ? 'active' : '' ?>" id="tab2">
             <div class="panel smsnet-card smsnet-table-card">
                 <div class="panel-heading">
                     <h3><i class="fa fa-commenting" aria-hidden="true"></i> Templates de Mensagens</h3>
@@ -819,8 +818,8 @@ function smsnet_output($vars)
                     </div>
                 </div>
             </div>
-        </div>
-        <div class="tab-pane" id="tab3">
+            </div>
+            <div class="tab-pane" id="tab3">
             <div class="panel smsnet-card smsnet-table-card">
                 <div class="panel-heading">
                     <h3><i class="fa fa-list-alt" aria-hidden="true"></i> Logs de Entrega</h3>
@@ -852,8 +851,8 @@ function smsnet_output($vars)
                     </div>
                 </div>
             </div>
-        </div>
-        <div class="tab-pane" id="tab4">
+            </div>
+            <div class="tab-pane" id="tab4">
             <div class="panel smsnet-card smsnet-table-card">
                 <div class="panel-heading">
                     <h3><i class="fa fa-calendar-check-o" aria-hidden="true"></i> Agendamentos de Lembretes</h3>
@@ -889,9 +888,8 @@ function smsnet_output($vars)
                     </div>
                 </div>
             </div>
+            </div>
         </div>
-    </div>
-    </div>
     <script>
         $(document).ready(function () {
             $("#tabletemplates").DataTable({
