@@ -289,8 +289,8 @@ function smsnet_output($vars)
     ?>
     <style>
         /* --- Fix das abas: garante esconder panes não ativos em qualquer tema --- */
-        .tab-content > .tab-pane { display: none; }
-        .tab-content > .active { display: block; }
+        .smsnet-wrapper .tab-content > .tab-pane { display: none; }
+        .smsnet-wrapper .tab-content > .active { display: block; }
 
         .smsnet-wrapper {
             max-width: 1180px;
@@ -943,9 +943,14 @@ function smsnet_output($vars)
     <script>
         // --- Fix das abas: ativa/desativa panes e respeita hash/estado inicial ---
         (function($){
+            var $wrapper = $('.smsnet-wrapper');
+            var $tabs = $wrapper.find('.smsnet-tabs');
+            var $content = $wrapper.find('.tab-content');
+
             function activateTab(target) {
-                var $tabs = $('.nav-tabs');
-                var $content = $('.tab-content');
+                if (!$wrapper.length) {
+                    return;
+                }
 
                 // Normaliza target
                 if (!target || !$content.find(target).length) {
@@ -961,12 +966,16 @@ function smsnet_output($vars)
             }
 
             $(function(){
+                if (!$wrapper.length) {
+                    return;
+                }
+
                 // Inicial: por hash ou pelo li.active definido pelo PHP
-                var initial = window.location.hash && $('.tab-content '+window.location.hash).length ? window.location.hash : ($('.nav-tabs li.active a').attr('href') || '#tab1');
+                var initial = window.location.hash && $content.find(window.location.hash).length ? window.location.hash : ($tabs.find('li.active a').attr('href') || '#tab1');
                 activateTab(initial);
 
                 // Clique nas abas
-                $('.nav-tabs').on('click', 'a.tab-top', function(e){
+                $tabs.on('click', 'a.tab-top', function(e){
                     e.preventDefault();
                     var href = $(this).attr('href');
                     activateTab(href);
