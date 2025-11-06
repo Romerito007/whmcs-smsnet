@@ -282,15 +282,64 @@ function smsnet_output($vars)
         }
     }
     $smsnet = Capsule::table('mod_smsnet')->first();
+    if (!$smsnet) {
+        $smsnet = (object) [
+            'username' => '',
+            'password' => '',
+            'status' => 'deactive',
+            'clientpermissionfieldid' => 0,
+            'alternativephonefieldid' => 0,
+            'reminder_days' => '-1,0,5,10,15',
+            'enable_detailed_logs' => 0,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ];
+    }
+
     $templates = Capsule::table('mod_smsnet_templates');
     $logs = Capsule::table('mod_smsnet_logs');
     $schedules = Capsule::table('mod_smsnet_schedules');
-    $customfields = Capsule::table('tblcustomfields')->where('type', 'client');
+    $customfields = Capsule::table('tblcustomfields')->where('type', 'client')->get();
+
+    $customFieldIds = [];
+    foreach ($customfields as $field) {
+        $customFieldIds[] = (int) $field->id;
+    }
+
+    $smsnet->alternativephonefieldid = (int) ($smsnet->alternativephonefieldid ?? 0);
+    if ($smsnet->alternativephonefieldid !== 0 && !in_array($smsnet->alternativephonefieldid, $customFieldIds, true)) {
+        $smsnet->alternativephonefieldid = 0;
+    }
+
+    $smsnet->clientpermissionfieldid = (int) ($smsnet->clientpermissionfieldid ?? 0);
+    if ($smsnet->clientpermissionfieldid !== 0 && !in_array($smsnet->clientpermissionfieldid, $customFieldIds, true)) {
+        $smsnet->clientpermissionfieldid = 0;
+    }
     ?>
     <style>
         /* --- Fix das abas: garante esconder panes não ativos em qualquer tema --- */
         .smsnet-wrapper .tab-content > .tab-pane { display: none; }
         .smsnet-wrapper .tab-content > .tab-pane.active { display: block; }
+
+        /* Força texto visível em selects dentro do módulo */
+        .smsnet-panel select.form-control {
+            color: #1b365d !important;
+            background-color: #ffffff !important;
+            text-shadow: none !important;
+            -webkit-text-fill-color: #1b365d !important;
+            appearance: menulist;
+            -webkit-appearance: menulist;
+            -moz-appearance: menulist;
+        }
+
+        .smsnet-panel select.form-control option {
+            color: #1b365d !important;
+            background-color: #ffffff !important;
+        }
+
+        .smsnet-panel select.form-control:invalid {
+            color: #1b365d !important;
+            -webkit-text-fill-color: #1b365d !important;
+        }
 
         .smsnet-wrapper {
             max-width: 1180px;
@@ -689,7 +738,7 @@ function smsnet_output($vars)
                                         <label for="alternativephonefieldid">Seletor de Telefone (WhatsApp)</label>
                                         <select class="form-control" name="alternativephonefieldid">
                                             <option value="0" <?= isset($smsnet->alternativephonefieldid) && $smsnet->alternativephonefieldid == 0 ? 'selected' : '' ?>>- Padrão do WHMCS (Telefone)</option>
-                                            <?php foreach ($customfields->get() as $customfield) : ?>
+                                            <?php foreach ($customfields as $customfield) : ?>
                                                 <option value="<?= $customfield->id ?>" <?= isset($smsnet->alternativephonefieldid) && $smsnet->alternativephonefieldid == $customfield->id ? 'selected' : '' ?>>Id: <?= htmlspecialchars($customfield->id, ENT_QUOTES, 'UTF-8') ?> - Nome: <?= htmlspecialchars($customfield->fieldname, ENT_QUOTES, 'UTF-8') ?></option>
                                             <?php endforeach ?>
                                         </select>
@@ -699,7 +748,7 @@ function smsnet_output($vars)
                                         <label for="clientpermissionfieldid">Aceitação de Mensagem</label>
                                         <select class="form-control" name="clientpermissionfieldid">
                                             <option value="0" <?= isset($smsnet->clientpermissionfieldid) && $smsnet->clientpermissionfieldid == 0 ? 'selected' : '' ?>>- Nenhum</option>
-                                            <?php foreach ($customfields->get() as $customfield) : ?>
+                                            <?php foreach ($customfields as $customfield) : ?>
                                                 <option value="<?= $customfield->id ?>" <?= isset($smsnet->clientpermissionfieldid) && $smsnet->clientpermissionfieldid == $customfield->id ? 'selected' : '' ?>>Id: <?= htmlspecialchars($customfield->id, ENT_QUOTES, 'UTF-8') ?> - Nome: <?= htmlspecialchars($customfield->fieldname, ENT_QUOTES, 'UTF-8') ?></option>
                                             <?php endforeach ?>
                                         </select>
