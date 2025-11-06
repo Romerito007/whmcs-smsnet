@@ -1,136 +1,161 @@
-SMSNET - Notificações Inteligentes via WhatsApp
-Descrição
-O módulo SMSNET é uma solução para o WHMCS que permite enviar notificações via SMS e WhatsApp para clientes, com suporte a lembretes programados, integração com gateways de pagamento (Mercado Pago, PagHiper, BoletoFacil, Asaas), e logs detalhados para monitoramento de erros e atividades. O módulo suporta templates personalizáveis, agendamento de lembretes, e execução manual de tarefas cron.
-Versão: 1.2Autor: SMSNETCopyright: © 2023-2025 SMSNETWebsite: https://smsnet.com.br
-Funcionalidades
+# SMSNET - Notificações Inteligentes via WhatsApp
 
-Envio de notificações automáticas para eventos como criação de faturas, pagamento, tickets, e serviços.
-Suporte a links de boleto e PIX de gateways de pagamento (Mercado Pago, PagHiper, BoletoFacil, Asaas).
-Agendamento de lembretes para faturas em aberto, configurável por dias.
-Interface para edição de templates de mensagens.
-Logs detalhados para monitoramento de erros e atividades (ativável/desativável).
-Botão para executar cron manualmente e tutorial para configuração do cron.
-Suporte a campos personalizados para telefone e permissão de recebimento de mensagens.
+O módulo **SMSNET** integra o WHMCS aos canais SMS e WhatsApp para automatizar notificações, lembretes e interações com seus clientes. Ele foi projetado para operar de forma transparente com os processos nativos do WHMCS, oferecendo ferramentas de monitoramento detalhado, envio manual e agendamento por cron. Esta versão adiciona novos recursos de automação, melhorias de estabilidade e uma documentação completamente revisada para acelerar sua implementação.
 
-Requisitos
+## Visão Geral
+- **Versão:** 1.2  
+- **Autor:** SMSNET  
+- **Copyright:** © 2023-2025 SMSNET  
+- **Website:** [https://smsnet.com.br](https://smsnet.com.br)
 
-WHMCS 7.0 ou superior.
-PHP 7.2 ou superior.
-Módulos de pagamento compatíveis (Mercado Pago, PagHiper, BoletoFacil, Asaas) para links de boleto/PIX.
-Acesso ao painel de controle do servidor (cPanel, Plesk, ou Windows) para configurar o cron.
-Credenciais da API SMSNET (https://sistema.smsnet.com.br).
+## Principais Recursos
+- Envio automático de notificações em eventos do WHMCS (faturas, tickets, serviços, autenticação).
+- Templates personalizáveis com suporte a variáveis e placeholders dinâmicos.
+- Ajuste inteligente de datas, valores monetários e números telefônicos com validação de DDI.
+- Logs detalhados opcionais com resumo das tentativas de API e mensagens enviadas.
+- Execução manual do cron diretamente pelo painel administrativo.
+- **Novo:** método `SendTemplateMessage` para disparar templates ativos com variáveis adicionais.
+- **Novo:** método `SendBulkMessages` para envio em massa com estatísticas de sucesso e falha.
+- **Novo:** registro do último retorno da API via `GetLastApiResponse` para facilitar diagnósticos.
+- Integração com gateways brasileiros para anexar links de boleto e PIX às notificações.
 
-Instalação
+## Requisitos
+- WHMCS 7.0 ou superior.
+- PHP 7.2 ou superior com cURL habilitado.
+- Credenciais da API SMSNET (portal: [https://sistema.smsnet.com.br](https://sistema.smsnet.com.br)).
+- Acesso ao painel do servidor (cPanel, Plesk ou Windows) para configurar o cron.
+- Gateways compatíveis (Mercado Pago, PagHiper, BoletoFacil, Asaas) para enriquecer as mensagens com links de pagamento.
 
-Faça o download do módulo SMSNET.
-Extraia os arquivos para a pasta /modules/addons/smsnet no diretório do seu WHMCS.
-Acesse o WHMCS como administrador e vá para Configuração > Módulos de Addon.
-Localize o módulo SMSNET e clique em Ativar.
-Configure o módulo com suas credenciais da API SMSNET e outros parâmetros (veja abaixo).
+## Instalação
+1. Faça o download do pacote do módulo SMSNET.
+2. Extraia os arquivos para `modules/addons/smsnet` dentro da instalação do WHMCS.
+3. No painel administrativo, acesse **Configurações > Módulos de Addon**.
+4. Localize **SMSNET** e clique em **Ativar**.
+5. Configure usuário, senha e parâmetros básicos conforme descrito abaixo.
 
-Configuração
+## Configuração Inicial
+1. Acesse **Addons > SMSNET** no WHMCS.
+2. Informe usuário e senha da API, estado do módulo (ativo/inativo) e opções de logs detalhados.
+3. Defina os dias de lembrete (ex.: `-1,0,5,10,15`). O módulo valida automaticamente o formato e rejeita entradas inválidas.
+4. Se desejar usar campos personalizados para telefone ou opt-in/opt-out, selecione os respectivos IDs.
+5. Salve para registrar as configurações no banco. O módulo limpa os logs quando solicitado e recarrega automaticamente as preferências.
 
-Acesse o Módulo:
-Vá para Addons > SMSNET no painel administrativo do WHMCS.
+## Agendamento via Cron
+O cron processa lembretes programados e eventos pendentes.
 
+### Linux / cPanel
+```bash
+0 0 * * * php -q /caminho/para/whmcs/modules/addons/smsnet/cron.php
+```
 
-Configurações Gerais:
-Usuário e Senha: Insira suas credenciais da API SMSNET.
-Status: Ative ou desative o módulo.
-Dias para Lembretes: Defina os dias para envio de lembretes (ex.: -1,0,5,10,15 para antes, no dia, e após o vencimento).
-Logs Detalhados: Ative para registrar informações detalhadas de erros e atividades no log do WHMCS.
-Seletor de Telefone: Escolha um campo personalizado para o número de telefone, se necessário.
-Aceitação de Mensagem: Configure um campo personalizado para permitir que clientes optem por receber ou não notificações.
-
-
-Configuração do Cron:
-Clique em Configurar Tarefa Cron para exibir o tutorial com instruções para Linux/cPanel e Windows.
-Copie o comando fornecido e configure no painel do servidor (ex.: cPanel > Cron Jobs).
-Exemplo de comando para Linux: 0 0 * * * php -q /home/usuario/public_html/whmcs/modules/addons/smsnet/cron.php
-
-
-Teste o Cron:
-Use o botão Executar Cron Manualmente na aba "Definições" para testar o envio de lembretes.
-Verifique a aba "Logs" para confirmar a execução.
-
-
-
-Integração com Gateways de Pagamento
-O módulo suporta os seguintes gateways para links de boleto e PIX:
-
-BoletoFacil: Links de boleto extraídos da tabela faturas_boletofacil (coluna xml).
-PagHiper: Links de boleto (url_slip_pdf) e PIX (pix_url) da tabela mod_paghiper.
-Asaas (ModulesPay): Links de boleto da tabela mod_cobrancaasaasmpay (coluna url_boleto).
-Mercado Pago: Links PIX da tabela mercadopago_transactions (coluna pix_url).
-
-Para adicionar novos gateways:
-
-Edite o arquivo hooks.php e adicione um bloco condicional no hook InvoiceCreated, InvoiceCancelled, etc., para buscar os links de boleto/PIX do novo gateway.
-Exemplo para Asaas (se usar uma tabela diferente):elseif ($invoice->paymentmethod == "asaas") {
-    $asaas = Capsule::table('tabela_asaas')->where('fatura_id', $invoice->id)->first();
-    $URLBoleto = $asaas && !empty($asaas->url_boleto) ? $asaas->url_boleto : "";
-    $URLPix = $asaas && !empty($asaas->pix_url) ? $asaas->pix_url : "";
-}
-
-
-Certifique-se de que o gateway segue o padrão do WHMCS para armazenar dados de transação (geralmente uma tabela com invoice_id ou order_id).
-
-Logs
-
-Localização: Os logs são armazenados na tabela tblactivitylog do WHMCS e exibidos na aba "Logs" do módulo.
-Logs Detalhados: Ative a opção "Logs Detalhados" na aba "Definições" para registrar informações adicionais, como:
-Erros de comunicação com a API SMSNET (códigos HTTP e respostas).
-Falhas na obtenção de links de boleto/PIX.
-Validações de entrada (ex.: números de telefone inválidos, faturas não encontradas).
-
-
-Exemplo de Log:[SMSNET Gateway] Erro no envio de mensagem para cliente ID 123: Erro de comunicação, HTTP Code: 403, Resposta: Unauthorized
-
-
-Para suporte técnico, envie os logs detalhados para suporte@smsnet.com.br.
-
-Configuração do Cron
-O módulo requer um cron job para processar lembretes agendados. Configure-o conforme o tutorial na aba "Definições" ou siga estas instruções:
-Linux/cPanel
-
-Acesse Cron Jobs no cPanel.
-Configure o intervalo (ex.: diariamente às 00:00).
-Use o comando:0 0 * * * php -q /caminho/para/whmcs/modules/addons/smsnet/cron.php
-
-
-Substitua /caminho/para/whmcs pelo caminho real do seu WHMCS.
-
-Windows
-
-Abra o Agendador de Tarefas.
-Crie uma tarefa diária com:
+### Windows
+```
 Programa: C:\caminho\para\php.exe
 Argumentos: -q C:\caminho\para\whmcs\modules\addons\smsnet\cron.php
+```
 
+Você pode testar o cron manualmente na aba **Definições** do módulo. O resultado da execução é logado com contagem de lembretes enviados e falhas.
 
-Substitua os caminhos pelo local do PHP e WHMCS.
+## Uso do Módulo
+- **Templates:** edite conteúdo e status na aba dedicada. A validação impede o uso de templates inexistentes.
+- **Envio manual:** na área de clientes do WHMCS utilize o modal do módulo para enviar mensagens personalizadas. O módulo respeita a preferência do cliente, aplica placeholders e registra a tentativa na API.
+- **Logs:** habilite logs detalhados para registrar ações (sucessos, falhas de comunicação, validações, limpeza de logs, etc.).
 
-Teste
-Execute manualmente:
-php -q /caminho/para/whmcs/modules/addons/smsnet/cron.php
+## Recursos Avançados
+### Envio por Template (API interna)
+Use `SendTemplateMessage` para disparar qualquer template salvo (e ativo) diretamente do seu código ou hooks:
 
-Verifique a aba "Logs" para confirmar.
-Solução de Problemas
+```php
+$sms = new SMSNET();
+$cliente = WHMCS\User\Client::find($clientId);
 
-Mensagens não enviadas: Verifique as credenciais da API, o status do módulo, e os logs detalhados.
-Links de boleto/PIX ausentes: Confirme que o gateway de pagamento está configurado e que as tabelas/colunas correspondentes existem.
-Cron não executa: Verifique o comando no servidor e teste manualmente. Consulte os logs na aba "Logs".
-Suporte: Contate suporte@smsnet.com.br com os logs detalhados ativados.
+$sms->SendTemplateMessage(
+    2, // ID do template
+    $cliente,
+    [
+        'invoiceid' => $invoiceId,
+        'duedate'   => $invoiceDueDate,
+        'value'     => $invoiceTotal,
+        'linkboleto'=> $boletoUrl,
+        'linkpix'   => $pixUrl,
+    ]
+);
+```
+O módulo normaliza datas e valores automaticamente. Para templates inativos, passe `true` no quarto parâmetro para forçar o envio.
 
-Estrutura de Arquivos
+### Envio em Massa
+Envie mensagens para vários clientes com um único comando:
 
-smsnet.php: Arquivo principal do módulo, contém a interface e configurações.
-SMSNET.php: Classe principal com lógica de envio de mensagens e ações.
-hooks.php: Hooks do WHMCS para eventos como criação de faturas e tickets.
-Utils.php: Funções utilitárias para alertas, formatação de mensagens, e variáveis de template.
-cron.php: Script para processar lembretes agendados.
+```php
+$sms = new SMSNET();
+$resultado = $sms->SendBulkMessages(
+    [1, 2, 3, 4],
+    'Olá %name%, sua fatura %invoiceid% vence em %duedate%!',
+    false,
+    [
+        1 => ['invoiceid' => 101, 'duedate' => '2025-07-12'],
+        2 => ['invoiceid' => 102, 'duedate' => '2025-07-14'],
+    ]
+);
+```
 
-Contribuições
-Para contribuir ou reportar problemas, envie um e-mail para suporte@smsnet.com.br ou abra uma issue no repositório oficial (se disponível).
+O retorno fornece estatísticas:
 
-SMSNET © 2023-2025. Todos os direitos reservados.
+```php
+[
+    'requested' => 4,
+    'processed' => 4,
+    'sent'      => 3,
+    'failed'    => 1,
+    'errors'    => [2 => 'Telefone inválido']
+]
+```
+Defina o parâmetro `stopOnError` como `true` para interromper no primeiro erro.
+
+### Monitoramento da API
+Após cada tentativa de envio, recupere informações de status com `GetLastApiResponse()`:
+
+```php
+$resposta = $sms->GetLastApiResponse();
+// ['httpcode' => 200, 'body' => 'OK']
+```
+Isso facilita a construção de relatórios ou a exposição de diagnósticos no painel.
+
+### Ajuste de DDI
+Os números são normalizados automaticamente para incluir o DDI brasileiro (`55`). Se o seu negócio operar com outro código, defina a constante `SMSNET_DEFAULT_COUNTRY_CODE` no `configuration.php` do WHMCS ou adicione a coluna `default_country_code` na tabela `mod_smsnet` para personalizar o comportamento.
+
+## Integração com Gateways de Pagamento
+O módulo já suporta a captura de links dos principais gateways brasileiros:
+
+- **BoletoFacil:** tabela `faturas_boletofacil`, campo `xml`.
+- **PagHiper:** tabela `mod_paghiper`, campos `url_slip_pdf` e `pix_url`.
+- **Asaas (ModulesPay):** tabela `mod_cobrancaasaasmpay`, campo `url_boleto`.
+- **Mercado Pago:** tabela `mercadopago_transactions`, campo `pix_url`.
+
+Para adicionar novos gateways, ajuste o arquivo `hooks.php`, busque os dados necessários e injete nas variáveis `%linkboleto%` e `%linkpix%` dos templates.
+
+## Logs e Solução de Problemas
+- Ative **Logs Detalhados** para registrar todas as ações relevantes.
+- Em falhas de envio, consulte o retorno de `GetLastApiResponse()` para obter o código HTTP e a resposta textual da API.
+- A partir da versão 1.2 o módulo recria automaticamente a tabela `mod_smsnet_schedules` quando ela não estiver presente. Basta acessar a área do addon ou executar o cron uma vez para que a estrutura seja verificada.
+- Caso o banco tenha sido restaurado sem as tabelas do módulo, reative-o no WHMCS para repovoar `mod_smsnet` e `mod_smsnet_templates`.
+- Os registros ficam disponíveis na tabela `mod_smsnet_logs` e na **Activity Log** do WHMCS.
+- A limpeza manual de logs está disponível nas configurações do módulo.
+
+## Estrutura de Arquivos
+```
+modules/addons/smsnet/
+├── smsnet.php          # Entrada do módulo e interface administrativa
+├── hooks.php           # Hooks que disparam os envios automáticos
+├── cron.php            # Processamento agendado de lembretes
+└── lib/
+    ├── SMSNET.php      # Classe principal com lógica de negócios e integrações
+    └── Utils.php       # Funções auxiliares para templates e interface
+```
+
+## Suporte e Contribuição
+- Suporte técnico: [suporte@smsnet.com.br](mailto:suporte@smsnet.com.br)
+- Envie melhorias ou reporte problemas através do contato oficial.
+
+---
+**SMSNET © 2023-2025. Todos os direitos reservados.**
