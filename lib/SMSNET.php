@@ -503,20 +503,22 @@ class SMSNET
             return ['result' => false, 'message' => '<b>Erro!</b> ID do template não fornecido.'];
         }
 
-        if (!Capsule::table('mod_smsnet_templates')->where('id', $this->post['messageid'])->exists()) {
-            $this->recordDetailedLog('[SMSNET Gateway] Erro ao editar template #' . $this->post['messageid'] . ': Template não encontrado');
+        $messageId = (int) $this->post['messageid'];
+
+        if (!Capsule::table('mod_smsnet_templates')->where('id', $messageId)->exists()) {
+            $this->recordDetailedLog('[SMSNET Gateway] Erro ao editar template #' . $messageId . ': Template não encontrado');
             return ['result' => false, 'message' => '<b>Erro!</b> O template solicitado para edição não existe no banco de dados.'];
         }
 
-        Capsule::table('mod_smsnet_templates')->where('id', $this->post['messageid'])->update(
+        Capsule::table('mod_smsnet_templates')->where('id', $messageId)->update(
             [
                 'message' => $this->post['message'],
                 'status' => $this->post['status'],
                 'updated_at' => date('Y-m-d H:i:s')
             ]);
 
-        $this->recordDetailedLog('[SMSNET Gateway] Template #' . $this->post['messageid'] . ' editado com sucesso', true);
-        return ['result' => true, 'message' => '<i class="fa fa-check-circle" aria-hidden="true"></i> Tudo certo! <b>Template #' . $this->post['messageid'] . ' editado com sucesso</b>'];
+        $this->recordDetailedLog('[SMSNET Gateway] Template #' . $messageId . ' editado com sucesso', true);
+        return ['result' => true, 'message' => '<i class="fa fa-check-circle" aria-hidden="true"></i> Tudo certo! <b>Template #' . $messageId . ' editado com sucesso</b>'];
     }
 
     /**
@@ -555,7 +557,7 @@ class SMSNET
             $apiInfo = $this->GetLastApiResponse();
             $error = $apiInfo['body'] ?? 'erro de comunicação';
             $this->recordDetailedLog('[SMSNET Gateway] Erro no envio de mensagem manual para cliente ID ' . $this->post['userid'] . ': ' . $error);
-            return ['result' => false, 'message' => '<b>Erro!</b> Falha ao enviar mensagem manual (debug: ' . $error . ').'];
+            return ['result' => false, 'message' => '<b>Erro!</b> Falha ao enviar mensagem manual (debug: ' . htmlspecialchars($error, ENT_QUOTES, 'UTF-8') . ').'];
         }
     }
 
