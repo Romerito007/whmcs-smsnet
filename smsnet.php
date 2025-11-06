@@ -442,6 +442,12 @@ function smsnet_output($vars)
             border: 1px solid #d8e1ef;
             padding: 11px 14px;
             box-shadow: none;
+            background-color: #ffffff;
+            color: #1b365d;
+        }
+
+        .smsnet-panel .form-control option {
+            color: #1b365d;
         }
 
         .smsnet-panel .form-control:focus {
