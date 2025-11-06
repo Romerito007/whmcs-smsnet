@@ -18,9 +18,11 @@
  * alert
  * Usado para desenhar facilmente alertas dentro do módulo
  */
-function alert_smsnet($message, $type = 'success')
+function alert_smsnet($message, $type = 'success', $allowHtml = false)
 {
-    return '<div class="alert alert-' . $type . ' text-center">' . $message . '</div>';
+    $content = $allowHtml ? $message : htmlspecialchars($message, ENT_QUOTES, 'UTF-8');
+
+    return '<div class="alert alert-' . $type . ' text-center smsnet-alert">' . $content . '</div>';
 }
 
 /**

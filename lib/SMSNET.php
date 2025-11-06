@@ -70,6 +70,7 @@ class SMSNET
     public function __construct()
     {
         $this->ensureSchedulesTableExists();
+        $this->ensureConfigurationSchemaIsUpToDate();
 
         if (!Capsule::schema()->hasTable('mod_smsnet')) {
             $this->recordDetailedLog('[SMSNET Gateway] Tabela de configuração mod_smsnet ausente. Ative o módulo para concluir a instalação.', true);
@@ -99,6 +100,51 @@ class SMSNET
             }
         } else {
             $this->recordDetailedLog('[SMSNET Gateway] Tabela de templates mod_smsnet_templates ausente. Reative o módulo para recriar os dados padrão.', true);
+        }
+    }
+
+    /**
+     * ensureConfigurationSchemaIsUpToDate
+     * Garante que a estrutura da tabela de configuração contenha as colunas esperadas
+     */
+    private function ensureConfigurationSchemaIsUpToDate()
+    {
+        try {
+            $schema = Capsule::schema();
+            if (!$schema->hasTable('mod_smsnet')) {
+                return;
+            }
+
+            $tableName = 'mod_smsnet';
+            $columnsAdded = [];
+
+            if (!$schema->hasColumn($tableName, 'reminder_days')) {
+                $schema->table($tableName, function ($table) {
+                    $table->text('reminder_days')->nullable();
+                });
+                $columnsAdded[] = 'reminder_days';
+
+                Capsule::table($tableName)
+                    ->whereNull('reminder_days')
+                    ->update(['reminder_days' => '-1,0,5,10,15']);
+            }
+
+            if (!$schema->hasColumn($tableName, 'enable_detailed_logs')) {
+                $schema->table($tableName, function ($table) {
+                    $table->boolean('enable_detailed_logs')->default(0);
+                });
+                $columnsAdded[] = 'enable_detailed_logs';
+
+                Capsule::table($tableName)
+                    ->whereNull('enable_detailed_logs')
+                    ->update(['enable_detailed_logs' => 0]);
+            }
+
+            if (!empty($columnsAdded)) {
+                $this->recordDetailedLog('[SMSNET Gateway] Estrutura de configuração atualizada automaticamente: ' . implode(', ', $columnsAdded), true);
+            }
+        } catch (\Throwable $exception) {
+            $this->recordDetailedLog('[SMSNET Gateway] Falha ao garantir estrutura de configuração: ' . $exception->getMessage(), true);
         }
     }
 
@@ -457,20 +503,22 @@ class SMSNET
             return ['result' => false, 'message' => '<b>Erro!</b> ID do template não fornecido.'];
         }
 
-        if (!Capsule::table('mod_smsnet_templates')->where('id', $this->post['messageid'])->exists()) {
-            $this->recordDetailedLog('[SMSNET Gateway] Erro ao editar template #' . $this->post['messageid'] . ': Template não encontrado');
+        $messageId = (int) $this->post['messageid'];
+
+        if (!Capsule::table('mod_smsnet_templates')->where('id', $messageId)->exists()) {
+            $this->recordDetailedLog('[SMSNET Gateway] Erro ao editar template #' . $messageId . ': Template não encontrado');
             return ['result' => false, 'message' => '<b>Erro!</b> O template solicitado para edição não existe no banco de dados.'];
         }
 
-        Capsule::table('mod_smsnet_templates')->where('id', $this->post['messageid'])->update(
+        Capsule::table('mod_smsnet_templates')->where('id', $messageId)->update(
             [
                 'message' => $this->post['message'],
                 'status' => $this->post['status'],
                 'updated_at' => date('Y-m-d H:i:s')
             ]);
 
-        $this->recordDetailedLog('[SMSNET Gateway] Template #' . $this->post['messageid'] . ' editado com sucesso', true);
-        return ['result' => true, 'message' => '<i class="fa fa-check-circle" aria-hidden="true"></i> Tudo certo! <b>Template #' . $this->post['messageid'] . ' editado com sucesso</b>'];
+        $this->recordDetailedLog('[SMSNET Gateway] Template #' . $messageId . ' editado com sucesso', true);
+        return ['result' => true, 'message' => '<i class="fa fa-check-circle" aria-hidden="true"></i> Tudo certo! <b>Template #' . $messageId . ' editado com sucesso</b>'];
     }
 
     /**
@@ -509,7 +557,7 @@ class SMSNET
             $apiInfo = $this->GetLastApiResponse();
             $error = $apiInfo['body'] ?? 'erro de comunicação';
             $this->recordDetailedLog('[SMSNET Gateway] Erro no envio de mensagem manual para cliente ID ' . $this->post['userid'] . ': ' . $error);
-            return ['result' => false, 'message' => '<b>Erro!</b> Falha ao enviar mensagem manual (debug: ' . $error . ').'];
+            return ['result' => false, 'message' => '<b>Erro!</b> Falha ao enviar mensagem manual (debug: ' . htmlspecialchars($error, ENT_QUOTES, 'UTF-8') . ').'];
         }
     }
 
