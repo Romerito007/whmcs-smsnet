@@ -81,7 +81,7 @@ function smsnet_activate()
         Capsule::connection()->transaction(function ($handler) {
             $handler->table('mod_smsnet_templates')->insert([
                 'type' => 'createdinvoice',
-                'message' => 'Olá %name%! Informamos que a fatura N° %invoiceid%, com vencimento em %duedate%, tem o valor total de R$ %value%, já encontra-se disponível. Pague via PIX: %linkpix% ou boleto: %linkboleto%.',
+                'message' => 'Olá %name%! Informamos que a fatura N° %invoiceid%, com vencimento em %duedate%, tem o valor total de R$ %value%, já encontra-se disponível. Itens: %invoice_items%. Pague via PIX: %linkpix% ou boleto: %linkboleto%.',
                 'status' => 'active',
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s')
@@ -90,7 +90,7 @@ function smsnet_activate()
         Capsule::connection()->transaction(function ($handler) {
             $handler->table('mod_smsnet_templates')->insert([
                 'type' => 'invoicereminder',
-                'message' => 'Olá %name%! Lembrete: sua fatura N° %invoiceid% vence em %duedate%, com valor de R$ %value%. Pague via PIX: %linkpix% ou boleto: %linkboleto%. Evite transtornos!',
+                'message' => 'Olá %name%! Lembrete: sua fatura N° %invoiceid% vence em %duedate%, com valor de R$ %value%. Itens: %invoice_items%. Pague via PIX: %linkpix% ou boleto: %linkboleto%. Evite transtornos!',
                 'status' => 'active',
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s')
@@ -99,7 +99,7 @@ function smsnet_activate()
         Capsule::connection()->transaction(function ($handler) {
             $handler->table('mod_smsnet_templates')->insert([
                 'type' => 'invoicepaid',
-                'message' => 'Olá %name%! Informamos que o pagamento de sua fatura N° %invoiceid%, foi confirmado com sucesso, agradecemos a sua confiança.',
+                'message' => 'Olá %name%! Informamos que o pagamento de sua fatura N° %invoiceid%, foi confirmado com sucesso. Itens: %invoice_items%. Agradecemos a sua confiança.',
                 'status' => 'active',
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s')
@@ -216,7 +216,7 @@ function smsnet_activate()
         Capsule::connection()->transaction(function ($handler) {
             $handler->table('mod_smsnet_templates')->insert([
                 'type' => 'invoicefirstoverdue',
-                'message' => '*1° aviso de vencimento!* Olá %name%! Informamos que sua fatura N° %invoiceid% venceu em %duedate%, com valor de R$ %value%. Pague via PIX: %linkpix% ou boleto: %linkboleto%. Regularize para evitar transtornos!',
+                'message' => '*1° aviso de vencimento!* Olá %name%! Informamos que sua fatura N° %invoiceid% venceu em %duedate%, com valor de R$ %value%. Itens: %invoice_items%. Pague via PIX: %linkpix% ou boleto: %linkboleto%. Regularize para evitar transtornos!',
                 'status' => 'active',
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s')
@@ -225,7 +225,7 @@ function smsnet_activate()
         Capsule::connection()->transaction(function ($handler) {
             $handler->table('mod_smsnet_templates')->insert([
                 'type' => 'invoicesecondoverdue',
-                'message' => '*2° aviso de vencimento!* Olá %name%! Informamos que sua fatura N° %invoiceid% venceu em %duedate%, com valor de R$ %value%. Pague via PIX: %linkpix% ou boleto: %linkboleto%. Regularize para evitar transtornos!',
+                'message' => '*2° aviso de vencimento!* Olá %name%! Informamos que sua fatura N° %invoiceid% venceu em %duedate%, com valor de R$ %value%. Itens: %invoice_items%. Pague via PIX: %linkpix% ou boleto: %linkboleto%. Regularize para evitar transtornos!',
                 'status' => 'active',
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s')
@@ -234,7 +234,7 @@ function smsnet_activate()
         Capsule::connection()->transaction(function ($handler) {
             $handler->table('mod_smsnet_templates')->insert([
                 'type' => 'invoicethirdoverdue',
-                'message' => '*3° aviso de vencimento!* Olá %name%! Informamos que sua fatura N° %invoiceid% venceu em %duedate%, com valor de R$ %value%. Pague via PIX: %linkpix% ou boleto: %linkboleto%. Regularize para evitar transtornos!',
+                'message' => '*3° aviso de vencimento!* Olá %name%! Informamos que sua fatura N° %invoiceid% venceu em %duedate%, com valor de R$ %value%. Itens: %invoice_items%. Pague via PIX: %linkpix% ou boleto: %linkboleto%. Regularize para evitar transtornos!',
                 'status' => 'active',
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s')

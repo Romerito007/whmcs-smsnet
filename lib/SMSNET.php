@@ -715,7 +715,22 @@ class SMSNET
                 $this->templates[2]->message = str_replace('%email%', $client->email, $this->templates[2]->message);
                 $this->templates[2]->message = str_replace('%invoiceid%', $this->get['invoiceid'], $this->templates[2]->message);
                 $this->templates[2]->message = str_replace('%duedate%', $this->AdjustDate($invoice->duedate), $this->templates[2]->message);
+                $invoiceItems = Capsule::table('tblinvoiceitems')
+                    ->where('invoiceid', $invoice->id)
+                    ->orderBy('id', 'asc')
+                    ->pluck('description')
+                    ->filter(function ($description) {
+                        return trim((string)$description) !== '';
+                    })
+                    ->map(function ($description) {
+                        return trim(preg_replace('/\s+/', ' ', (string)$description));
+                    })
+                    ->values()
+                    ->toArray();
+                $invoiceItemsText = empty($invoiceItems) ? 'Sem itens informados' : implode(', ', $invoiceItems);
+
                 $this->templates[2]->message = str_replace('%value%', $this->AdjustValue($invoice->total), $this->templates[2]->message);
+                $this->templates[2]->message = str_replace('%invoice_items%', $invoiceItemsText, $this->templates[2]->message);
                 $this->templates[2]->message = str_replace('%linkboleto%', $URLBoleto, $this->templates[2]->message);
                 $this->templates[2]->message = str_replace('%linkpix%', $URLPix, $this->templates[2]->message);
 
