@@ -12,7 +12,11 @@
  * @since     Version 1.1 (12-07-2025)
  */
 
-require_once __DIR__ . '/../../init.php';
+if (file_exists(__DIR__ . '/../../../init.php')) {
+    require_once __DIR__ . '/../../../init.php';
+} else {
+    require_once __DIR__ . '/../../init.php';
+}
 require_once __DIR__ . '/lib/SMSNET.php';
 
 use WHMCS\Database\Capsule;

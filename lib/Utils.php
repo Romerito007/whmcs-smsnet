@@ -128,12 +128,14 @@ function variables_smsnet($id)
             $alert .= '%value% - Valor total (sem R$)<br />';
             $alert .= '%linkboleto% - Link do Boleto Compatível com: <br /><strong>(Juno Edvan, PagHiper Oficial & Asaas ModulesPay)</strong><br />';
             $alert .= '%linkpix% - Link de pagamento PIX Compatível com: <br /><strong>(Mercado Pago, PagHiper Oficial)</strong><br />';
+            $alert .= '%invoice_items% - Itens/descrição da fatura<br />';
             break;
 
         case 3:
             $alert .= '%invoiceid% - Id da fatura<br />';
             $alert .= '%duedate% - Vencimento da fatura (d/m/Y)<br />';
             $alert .= '%value% - Valor total (sem R$)<br />';
+            $alert .= '%invoice_items% - Itens/descrição da fatura<br />';
             break;
 
         case 4:
